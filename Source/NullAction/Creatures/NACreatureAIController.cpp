@@ -178,11 +178,11 @@ void ANACreatureAIController::UpdatePrey(float Now)
 			Prey = Nearest;
 			// Pack animals call the rest of the pack in.
 			const ANACreature* Me = Cast<ANACreature>(GetPawn());
-			if (bNewPrey && Me && Me->GetSpawnGroup() == 1)
+			if (bNewPrey && Me && Me->IsPackHunter())
 			{
 				for (TActorIterator<ANACreature> It(GetWorld()); It; ++It)
 				{
-					if (*It != Me && !It->IsDead() && It->GetSpawnGroup() == 1 && FVector::Dist(It->GetActorLocation(), Me->GetActorLocation()) < 3000.f)
+					if (*It != Me && !It->IsDead() && It->GetClass() == Me->GetClass() && FVector::Dist(It->GetActorLocation(), Me->GetActorLocation()) < 3000.f)
 					{
 						if (ANACreatureAIController* Mate = Cast<ANACreatureAIController>(It->GetController()))
 						{

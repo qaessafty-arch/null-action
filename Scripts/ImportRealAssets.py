@@ -30,6 +30,7 @@ COLLISION = {
     "SM_Boulder_01": NDOP, "SM_Boulder_02": NDOP, "SM_Boulder_03": NDOP,
     "SM_MossRock_A": NDOP, "SM_MossRock_B": NDOP, "SM_MossRock_C": NDOP,
     "SM_Stump": NDOP, "SM_DeadTrunk": NDOP, "SM_FirePit": NDOP, "SM_Crate": "BOX",
+    "SM_DesertBoulder_A": NDOP, "SM_DesertBoulder_B": NDOP,
 }
 NO_NANITE = {"SM_Pistol", "SM_Rifle"}  # Small held items: regular meshes are fine.
 
@@ -142,13 +143,12 @@ def build_terrain_material():
     folder = ROOT + "/Terrain"
     run_import([os.path.join(tex_dir, f) for f in sorted(os.listdir(tex_dir)) if f.lower().endswith((".jpg", ".png"))], folder)
 
-    g_col = texture(folder, "aerial_grass_rock_diff_2k", "color")
-    g_nor = texture(folder, "aerial_grass_rock_nor_dx_2k", "normal")
-    g_rgh = texture(folder, "aerial_grass_rock_rough_2k", "mask")
-    r_col = texture(folder, "aerial_rocks_02_diff_2k", "color")
-    r_nor = texture(folder, "aerial_rocks_02_nor_dx_2k", "normal")
-    r_rgh = texture(folder, "aerial_rocks_02_rough_2k", "mask")
-    if not all([g_col, g_nor, g_rgh, r_col, r_nor, r_rgh]):
+    layers = {}
+    for key, stem in [("grass", "aerial_grass_rock"), ("rock", "aerial_rocks_02"), ("forest", "forrest_ground_01"),
+                      ("sand", "aerial_sand"), ("snow", "snow_field_aerial")]:
+        color_stem = stem + ("_col_2k" if key == "snow" else "_diff_2k")
+        layers[key] = (texture(folder, color_stem, "color"), texture(folder, stem + "_nor_dx_2k", "normal"), texture(folder, stem + "_rough_2k", "mask"))
+    if not all(all(layer) for layer in layers.values()):
         unreal.log_error("[NULL-ACTION import] Terrain textures did not import; material skipped.")
         return False
 
@@ -181,71 +181,71 @@ def build_terrain_material():
         link(alpha, "", expr, "Alpha")
         return expr
 
-    # UVs from the generated ground are world / 4 m. Grass tiles every ~2.7 m, rock every ~5.3 m,
-    # and a large-scale copy of the grass breaks up visible repetition.
-    coords = node(unreal.MaterialExpressionTextureCoordinate, -1600, 0)
-    uv_grass = node(unreal.MaterialExpressionMultiply, -1400, -300, const_b=1.5)
-    uv_rock = node(unreal.MaterialExpressionMultiply, -1400, 300, const_b=0.75)
-    uv_macro = node(unreal.MaterialExpressionMultiply, -1400, 0, const_b=0.09)
-    for uv in (uv_grass, uv_rock, uv_macro):
+    # UVs from the generated ground are world / 4 m. Each layer gets its own tiling; a large-scale
+    # copy of the grass breaks up visible repetition.
+    coords = node(unreal.MaterialExpressionTextureCoordinate, -2200, 0)
+    tiling = {"grass": 1.5, "rock": 0.75, "forest": 2.0, "sand": 0.6, "snow": 0.8}
+    samples = {}
+    y = -1400
+    for key in ["grass", "forest", "sand", "rock", "snow"]:
+        uv = node(unreal.MaterialExpressionMultiply, -1900, y, const_b=tiling[key])
         link(coords, "", uv, "A")
+        col, nor, rgh = layers[key]
+        samples[key] = (sample(col, uv, "color", -1600, y), sample(nor, uv, "normal", -1600, y + 220), sample(rgh, uv, "mask", -1600, y + 440))
+        y += 700
+    uv_macro = node(unreal.MaterialExpressionMultiply, -1900, y, const_b=0.09)
+    link(coords, "", uv_macro, "A")
+    macro = sample(layers["grass"][0], uv_macro, "color", -1600, y)
 
-    gc = sample(g_col, uv_grass, "color", -1100, -600)
-    gn = sample(g_nor, uv_grass, "normal", -1100, -350)
-    gr = sample(g_rgh, uv_grass, "mask", -1100, -100)
-    rc = sample(r_col, uv_rock, "color", -1100, 200)
-    rn = sample(r_nor, uv_rock, "normal", -1100, 450)
-    rr = sample(r_rgh, uv_rock, "mask", -1100, 700)
-    macro = sample(g_col, uv_macro, "color", -1100, 950)
-
-    rock_amount = node(unreal.MaterialExpressionScalarParameter, -1100, 1200, parameter_name="RockAmount", default_value=0.0)
-    snow_amount = node(unreal.MaterialExpressionScalarParameter, -400, 1200, parameter_name="SnowAmount", default_value=0.0)
-    tint = node(unreal.MaterialExpressionVectorParameter, -200, -800, parameter_name="Tint", default_value=unreal.LinearColor(1, 1, 1, 1))
+    def param(name, x, y):
+        return node(unreal.MaterialExpressionScalarParameter, x, y, parameter_name=name, default_value=0.0)
+    forest_amount = param("ForestAmount", -1300, y + 300)
+    sand_amount = param("SandAmount", -1300, y + 400)
+    rock_amount = param("RockAmount", -1300, y + 500)
+    snow_amount = param("SnowAmount", -1300, y + 600)
+    tint = node(unreal.MaterialExpressionVectorParameter, -200, -1600, parameter_name="Tint", default_value=unreal.LinearColor(1, 1, 1, 1))
 
     # Steep ground shows rock whatever the surface type: (0.9 - normal.z) * 8, clamped.
-    normal_ws = node(unreal.MaterialExpressionVertexNormalWS, -1100, 1450)
-    up = node(unreal.MaterialExpressionComponentMask, -900, 1450, r=False, g=False, b=True, a=False)
+    normal_ws = node(unreal.MaterialExpressionVertexNormalWS, -1300, y + 800)
+    up = node(unreal.MaterialExpressionComponentMask, -1100, y + 800, r=False, g=False, b=True, a=False)
     link(normal_ws, "", up, "")
-    flat = node(unreal.MaterialExpressionOneMinus, -750, 1450)
+    flat = node(unreal.MaterialExpressionOneMinus, -950, y + 800)
     link(up, "", flat, "")
-    slope_shift = node(unreal.MaterialExpressionSubtract, -600, 1450, const_b=0.1)
+    slope_shift = node(unreal.MaterialExpressionSubtract, -800, y + 800, const_b=0.1)
     link(flat, "", slope_shift, "A")
-    slope_scale = node(unreal.MaterialExpressionMultiply, -450, 1450, const_b=8.0)
+    slope_scale = node(unreal.MaterialExpressionMultiply, -650, y + 800, const_b=8.0)
     link(slope_shift, "", slope_scale, "A")
-    slope = node(unreal.MaterialExpressionSaturate, -300, 1450)
+    slope = node(unreal.MaterialExpressionSaturate, -500, y + 800)
     link(slope_scale, "", slope, "")
-    rock_mask = node(unreal.MaterialExpressionMax, -150, 1300)
+    rock_mask = node(unreal.MaterialExpressionMax, -350, y + 600)
     link(rock_amount, "", rock_mask, "A")
     link(slope, "", rock_mask, "B")
 
-    # Base colour: grass/rock blend, large-scale brightness variation, snow, then the surface tint.
-    ground = lerp(gc, "RGB", rc, "RGB", rock_mask, -500, -500)
-    vary = node(unreal.MaterialExpressionLinearInterpolate, -700, 950, const_a=0.75, const_b=1.2)
+    # Stack the layers: grass -> forest floor -> sand -> rock -> snow, for colour, normal and roughness.
+    order = [("forest", forest_amount), ("sand", sand_amount), ("rock", rock_mask), ("snow", snow_amount)]
+    outs = ["RGB", "RGB", "R"]
+    results = []
+    for channel in range(3):
+        current, current_out = samples["grass"][channel], outs[channel]
+        x = -1100
+        for key, amount in order:
+            current = lerp(current, current_out, samples[key][channel], outs[channel], amount, x, -1200 + channel * 900)
+            current_out = ""
+            x += 200
+        results.append(current)
+
+    # Large-scale brightness variation (not on snow), then the surface tint.
+    vary = node(unreal.MaterialExpressionLinearInterpolate, -300, -1400, const_a=0.8, const_b=1.15)
     link(macro, "G", vary, "Alpha")
-    varied = node(unreal.MaterialExpressionMultiply, -300, -500)
-    link(ground, "", varied, "A")
+    varied = node(unreal.MaterialExpressionMultiply, -100, -1300)
+    link(results[0], "", varied, "A")
     link(vary, "", varied, "B")
-    snow_col = node(unreal.MaterialExpressionConstant3Vector, -300, -250, constant=unreal.LinearColor(0.82, 0.85, 0.9, 1))
-    snowy = lerp(varied, "", snow_col, "", snow_amount, -100, -450)
-    tinted = node(unreal.MaterialExpressionMultiply, 100, -500)
-    link(snowy, "", tinted, "A")
+    tinted = node(unreal.MaterialExpressionMultiply, 100, -1300)
+    link(varied, "", tinted, "A")
     link(tint, "", tinted, "B")
     mel.connect_material_property(tinted, "", unreal.MaterialProperty.MP_BASE_COLOR)
-
-    # Normal: blend the two maps, flatten under snow.
-    normals = lerp(gn, "RGB", rn, "RGB", rock_mask, -500, 300)
-    up_vec = node(unreal.MaterialExpressionConstant3Vector, -300, 450, constant=unreal.LinearColor(0, 0, 1, 1))
-    snow_soft = node(unreal.MaterialExpressionMultiply, -300, 600, const_b=0.7)
-    link(snow_amount, "", snow_soft, "A")
-    normal_out = lerp(normals, "", up_vec, "", snow_soft, -100, 350)
-    mel.connect_material_property(normal_out, "", unreal.MaterialProperty.MP_NORMAL)
-
-    # Roughness from the scans; snow a little smoother.
-    rough = lerp(gr, "R", rr, "R", rock_mask, -500, 0)
-    rough_snow = node(unreal.MaterialExpressionLinearInterpolate, -100, 50, const_b=0.55)
-    link(rough, "", rough_snow, "A")
-    link(snow_amount, "", rough_snow, "Alpha")
-    mel.connect_material_property(rough_snow, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    mel.connect_material_property(results[1], "", unreal.MaterialProperty.MP_NORMAL)
+    mel.connect_material_property(results[2], "", unreal.MaterialProperty.MP_ROUGHNESS)
 
     mel.layout_material_expressions(mat)
     mel.recompile_material(mat)

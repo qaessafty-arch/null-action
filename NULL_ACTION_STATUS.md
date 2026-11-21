@@ -1,10 +1,36 @@
 # NULL-ACTION — Development Status
 
-_Last updated: 2026-11-21 — v2.3: real 3D pack (free CC0 Poly Haven models + one-click import script). **v2.1.1 builds and runs on the owner's PC (confirmed).** v2.2 and v2.3 not yet built._
+_Last updated: 2026-11-21 — v2.4: big 4-region map, region wildlife, foliage fix, desert/snow assets. **v2.3 builds and runs on the owner's PC (confirmed, real assets imported).** v2.4 not yet built._
+
+## v2.4: big map with 4 regions, region wildlife, foliage fix
+
+Status: **written, not yet compiled or tested (v2.4).**
+
+- **Foliage fix:** tree needles, grass blades and bush leaves were invisible in v2.3. Poly Haven's glTFs mark them see-through, but the colour pictures are JPGs with no transparency, and Nanite can't draw see-through materials. The pack now merges Poly Haven's alpha maps into PNGs and uses cut-out (masked) materials.
+- **Map:** 8 x 8 km with cliffs at the edge ("World's Edge"). Four lands that blend at wandering borders:
+  - **Ashen Grassland** (west, plus the start area with the arena, cabin, crater and lake): gentle meadows.
+  - **Whispering Pines** (south): dense, hilly fir forest with stumps and fallen trunks.
+  - **Frostfang Peaks** (north): ridged mountains up to about 550 m, with snow above about 220 m.
+  - **Ember Desert** (east): wind-shaped dunes, red flat-topped mesas with cliff sides, quiver trees, sandstone boulders, dry bushes.
+- **Terrain material:** five photo layers (grass, forest floor, sand, rock, snow), slope rock, and a red-rock tint for mesas.
+- **Region wildlife:** a new spawner keeps animals around each player that fit the land they're in, spawned 60–110 m away and removed past 300 m. Limits are 6 per player and 32 total.
+  - Grassland: Wild Boar, wild horses.
+  - Pines: Grey Wolf packs, Deer.
+  - Peaks: **Frost Bear** (new), **Mountain Goat** (new).
+  - Desert: **Dune Hyena** packs (new), **Oryx** (new).
+  - Pack calling now works for any pack species.
+- The fixed wolf den, deer herd, horse herd and Ash Glider roost moved out into their lands, about 0.6–1 km from the start.
+- Hunting Guide updated. Admin: `NASpawn bear | goat | boar | hyena | oryx`.
+- View distance went up from 5 to 6 chunks.
+
+Honest limits:
+- The new animals reuse the procedural creature and herd-animal bodies with new size, colour and stats. They are not new 3D models. Each has a model slot in Project Settings for a real rigged model.
+- No new items: bears drop 3 wolf pelts, boars drop deer hide, and so on.
+- The far mountains only show within the view distance (about 380 m), and fog hides the rest. There are no distant low-detail mountains yet.
 
 ## v2.3: real 3D pack (CC0) + one-click import
 
-Status: **written, not yet compiled or tested (v2.3).** The pack's files were converted and checked here (they load, sizes measured); importing them into Unreal has not been tested yet.
+Status: **builds and runs on the owner's PC (2026-11-21); the import worked.** Tree needles were invisible, which v2.4 fixes.
 
 - **RealAssets pack (separate ZIP, ~200 MB, all CC0 from Poly Haven):**
   - Trees: full-size firs (6–15 m).

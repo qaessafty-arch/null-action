@@ -167,7 +167,7 @@ void ANAHUD::DrawMenu(ANAPlayerController* PC, float ScreenW, float ScreenH)
 			DrawText(State->GetPlayerName(), MenuText, ScreenW - 345.f, ScreenH - 110.f, nullptr, 1.1f);
 			DrawText(FString::Printf(TEXT("Level %d   |   Ash %d/%d   |   %d kills"), State->GetPlayerLevel(), State->GetAshCharges(),
 				ANAPlayerState::MaxAshCharges, State->GetKills()), MenuEmber, ScreenW - 345.f, ScreenH - 84.f, nullptr, 0.9f);
-			DrawText(TEXT("dev build 2.3"), MenuDim, ScreenW - 345.f, ScreenH - 62.f, nullptr, 0.8f);
+			DrawText(TEXT("dev build 2.4"), MenuDim, ScreenW - 345.f, ScreenH - 62.f, nullptr, 0.8f);
 		}
 		break;
 	}
@@ -216,22 +216,21 @@ void ANAHUD::DrawMenu(ANAPlayerController* PC, float ScreenW, float ScreenH)
 		Heading(TEXT("HUNTING GUIDE"));
 		Button(TEXT("Back"), TEXT("BACK"));
 		DrawRect(MenuPanel, RightX, ScreenH * 0.12f, RightW, ScreenH * 0.76f);
-		MenuParagraph({ TEXT("# ASH STALKER  -  den in the arena's far corner"),
-			TEXT("Stalks, then ambushes when you look away. Bolder at night. Weak spot: glowing eyes."),
-			TEXT("Drops hide, meat, Ember Fang (60%), Ember Cell (15%). Skin it with a Hunting Knife."),
-			TEXT("# GREY WOLF  -  pack in the Whispering Pines (south-west)"),
-			TEXT("Hunts in packs: one howls the others in. Drops pelts for Fur Coats."),
-			TEXT("# DEER  -  near the pines"),
-			TEXT("Skittish: crouch to approach. Meat and Deer Hide."),
-			TEXT("# HORSE  -  herd west of the arena"),
-			TEXT("Walk up slowly, feed Berries/Herbs 3x to tame. Ride, gallop, whistle (H)."),
-			TEXT("# ASH GLIDER  -  roost on the Grey Peaks foothills (north-east)"),
-			TEXT("Feed meat 3x while it's perched. A flying mount: storms make flight dangerous."),
-			TEXT("# ASHEN BEHEMOTH (boss)  -  Ash Crater"),
-			TEXT("Armored. Hit the ember core on its back or the head. Dodge the red circles. Bring friends."),
+		MenuParagraph({ TEXT("# ASHEN GRASSLAND  (west, the start)"),
+			TEXT("Wild Boar charge. Wild horses: feed Berries 3x to tame, ride, whistle (H)."),
+			TEXT("# WHISPERING PINES  (south)"),
+			TEXT("Grey Wolf packs: one calls the rest. Skittish Deer: crouch to approach."),
+			TEXT("# FROSTFANG PEAKS  (north)"),
+			TEXT("Frost Bear: huge, hits very hard. Mountain Goat: spots you from far away."),
+			TEXT("Ash Glider roost in the foothills: feed meat 3x while perched to fly it."),
+			TEXT("# EMBER DESERT  (east)"),
+			TEXT("Dune Hyena packs with quick bites. Oryx: wary antelope, meat and hide."),
+			TEXT("# ASH STALKER  -  arena corner.  ASHEN BEHEMOTH (boss)  -  Ash Crater"),
+			TEXT("Stalker: hit the glowing eyes. Behemoth: ember core on its back, dodge red circles."),
 			TEXT("# GEAR"),
-			TEXT("Bow (silent, +60% vs creatures), traps, bait, binoculars (B) to scan before you strike.") },
-			RightX + 20.f, ScreenH * 0.12f + 20.f, 24.f, 0.85f);
+			TEXT("Bow (silent, +60% vs creatures), traps, bait, binoculars (B), Hunting Knife."),
+			TEXT("The map is 8 x 8 km. The compass names the land you're in.") },
+			RightX + 20.f, ScreenH * 0.12f + 20.f, 22.f, 0.85f);
 		break;
 	}
 	case ENAMenuScreen::Missions:

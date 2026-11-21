@@ -48,10 +48,12 @@ namespace NAHorseTuning
 	constexpr float StaminaRegenPerSecond = 10.f;
 	constexpr float WhistleRange = 15000.f;
 	const FVector HipPositions[4] = { FVector(70.f, -22.f, 5.f), FVector(70.f, 22.f, 5.f), FVector(-70.f, -22.f, 5.f), FVector(-70.f, 22.f, 5.f) };
-	// 0-3 horse coats, 4 deer.
-	const FLinearColor Coats[5] = { FLinearColor(0.30f, 0.15f, 0.07f), FLinearColor(0.04f, 0.035f, 0.03f),
-		FLinearColor(0.45f, 0.44f, 0.42f), FLinearColor(0.42f, 0.18f, 0.06f), FLinearColor(0.40f, 0.25f, 0.12f) };
-	const TCHAR* CoatNames[5] = { TEXT("bay"), TEXT("black"), TEXT("grey"), TEXT("chestnut"), TEXT("deer") };
+	// 0-3 horse coats, 4 deer, 5 mountain goat, 6 oryx.
+	constexpr int32 CoatCount = 7;
+	const FLinearColor Coats[CoatCount] = { FLinearColor(0.30f, 0.15f, 0.07f), FLinearColor(0.04f, 0.035f, 0.03f),
+		FLinearColor(0.45f, 0.44f, 0.42f), FLinearColor(0.42f, 0.18f, 0.06f), FLinearColor(0.40f, 0.25f, 0.12f),
+		FLinearColor(0.80f, 0.78f, 0.72f), FLinearColor(0.62f, 0.50f, 0.34f) };
+	const TCHAR* CoatNames[CoatCount] = { TEXT("bay"), TEXT("black"), TEXT("grey"), TEXT("chestnut"), TEXT("deer"), TEXT("goat"), TEXT("oryx") };
 }
 
 ANAHorse::ANAHorse(const FObjectInitializer& ObjectInitializer)
@@ -487,7 +489,7 @@ void ANAHorse::OnRep_Tamed()
 
 void ANAHorse::OnRep_Coat()
 {
-	const FLinearColor Coat = NAHorseTuning::Coats[CoatIndex % 5];
+	const FLinearColor Coat = NAHorseTuning::Coats[CoatIndex % NAHorseTuning::CoatCount];
 	for (UStaticMeshComponent* Part : CoatParts)
 	{
 		if (UMaterialInstanceDynamic* MID = Part->CreateAndSetMaterialInstanceDynamic(0))

@@ -22,12 +22,17 @@ Every model and texture in the RealAssets pack comes from **Poly Haven** (https:
 | SM_Crate | wooden_military_crate |
 | SM_Pistol | service_pistol |
 | SM_Rifle | bolt_action_rifle_7_62 |
-| Terrain textures | aerial_grass_rock, aerial_rocks_02 |
+| SM_QuiverTree_A / B | quiver_tree_01 / quiver_tree_02 |
+| SM_DeadQuiver | dead_quiver_trunk |
+| SM_DesertBoulder_A / B | namaqualand_boulder_05 / namaqualand_boulder_03 |
+| SM_DesertBush | wild_rooibos_bush |
+| Terrain textures | aerial_grass_rock, aerial_rocks_02, forrest_ground_01, aerial_sand, snow_field_aerial |
 
 The models were repackaged for Unreal:
 - Variants were split into separate files.
 - Multi-part props were merged into one mesh, with their transforms baked in.
 - The guns' origins were moved to the grip.
+- For foliage, Poly Haven's separate alpha maps were merged into the colour textures (as PNG) so leaves cut out properly.
 
 Geometry, materials and textures are otherwise unchanged.
 

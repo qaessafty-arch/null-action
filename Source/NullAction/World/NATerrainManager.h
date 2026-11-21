@@ -16,6 +16,29 @@ class UStaticMesh;
  */
 namespace NATerrain
 {
+	/** The four lands of the big map. North: Frostfang Peaks, south: Whispering Pines,
+	 *  east: Ember Desert, west (and the start area): Ashen Grassland. */
+	enum class EBiome : uint8 { Grassland, Forest, Mountains, Desert };
+
+	/** How much of each biome a spot is (sums to 1; borders blend over a few hundred metres). */
+	struct FBiomeWeights
+	{
+		float Grassland = 1.f;
+		float Forest = 0.f;
+		float Mountains = 0.f;
+		float Desert = 0.f;
+		EBiome Dominant() const;
+	};
+
+	NULLACTION_API FBiomeWeights BiomeWeightsAt(float X, float Y);
+	NULLACTION_API EBiome BiomeAt(float X, float Y);
+	NULLACTION_API FString BiomeName(EBiome Biome);
+	/** Half the map's edge length: the world is 8 x 8 km, ringed by impassable cliffs. */
+	inline float MapHalfSize() { return 400000.f; }
+	/** Snow starts around 220 m up in the peaks; trees stop a little lower. */
+	inline float SnowLine() { return 22000.f; }
+	inline float TreeLine() { return 20000.f; }
+
 	NULLACTION_API float HeightAt(float X, float Y);
 	NULLACTION_API FVector NormalAt(float X, float Y);
 	NULLACTION_API float ForestDensityAt(float X, float Y);
@@ -45,6 +68,10 @@ struct FNATerrainChunk
 	UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> RealRocks;
 	/** Forest-floor details (stumps, fallen trunks, mossy stones) from the asset settings. */
 	UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> RealDetails;
+	/** Ember Desert: quiver trees, sandstone boulders and dry bushes. */
+	UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> RealDesertTrees;
+	UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> RealDesertRocks;
+	UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> DesertBushes;
 };
 
 /**
@@ -78,7 +105,7 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "NullAction|Terrain") float ChunkSize = 6400.f;
 	UPROPERTY(EditDefaultsOnly, Category = "NullAction|Terrain") int32 Resolution = 32;
 	/** Chunks kept around each viewer (radius, in chunks). */
-	UPROPERTY(EditDefaultsOnly, Category = "NullAction|Terrain") int32 ViewRadiusChunks = 5;
+	UPROPERTY(EditDefaultsOnly, Category = "NullAction|Terrain") int32 ViewRadiusChunks = 6;
 	/** Smaller radius around pawns on the server (collision for players and AI). */
 	UPROPERTY(EditDefaultsOnly, Category = "NullAction|Terrain") int32 ServerRadiusChunks = 2;
 	UPROPERTY(EditDefaultsOnly, Category = "NullAction|Terrain") int32 MaxChunkBuildsPerFrame = 2;

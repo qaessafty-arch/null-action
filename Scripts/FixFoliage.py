@@ -8,7 +8,8 @@ leaving bare trunks. "Preserve Area" stops that. Run once after ImportRealAssets
 import unreal
 
 ROOT = "/Game/NullAction/Real"
-FOLIAGE = ["SM_FirTree_C", "SM_FirYoung_A", "SM_FirYoung_B", "SM_FirYoung_C", "SM_Grass_B", "SM_Grass_A", "SM_Bush_A", "SM_Bush_B"]
+FOLIAGE = ["SM_FirTree_C", "SM_FirYoung_A", "SM_FirYoung_B", "SM_FirYoung_C", "SM_Grass_B", "SM_Grass_A", "SM_Bush_A", "SM_Bush_B",
+           "SM_QuiverTree_A", "SM_QuiverTree_B", "SM_DesertBush"]
 assets = unreal.EditorAssetLibrary
 
 

@@ -2,6 +2,7 @@
 // admin commands and server-side player records. Everything here runs on the server only.
 
 #include "Core/NAGameMode.h"
+#include "Creatures/NAWildlife.h"
 #include "Creatures/NAHorse.h"
 #include "Creatures/NAWolf.h"
 #include "Creatures/NADeer.h"
@@ -565,9 +566,29 @@ void ANAGameMode::HandleAdminCommand(ANAPlayerController* Caller, ENAAdminComman
 		{
 			GetWorld()->SpawnActor<ANASkyMount>(ANASkyMount::StaticClass(), SpawnTransform, Params);
 		}
+		else if (Arg1.Equals(TEXT("bear"), ESearchCase::IgnoreCase) || Arg1.Equals(TEXT("boar"), ESearchCase::IgnoreCase) || Arg1.Equals(TEXT("hyena"), ESearchCase::IgnoreCase))
+		{
+			UClass* Species = Arg1.Equals(TEXT("bear"), ESearchCase::IgnoreCase) ? ANAFrostBear::StaticClass()
+				: Arg1.Equals(TEXT("boar"), ESearchCase::IgnoreCase) ? ANAWildBoar::StaticClass() : ANADuneHyena::StaticClass();
+			if (ANACreature* Animal = GetWorld()->SpawnActorDeferred<ANACreature>(Species, SpawnTransform,
+				nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn))
+			{
+				Animal->SetSpawnGroup(2); // Admin-spawned: no respawn.
+				Animal->SetDenLocation(Where);
+				Animal->FinishSpawning(SpawnTransform);
+			}
+		}
+		else if (Arg1.Equals(TEXT("goat"), ESearchCase::IgnoreCase))
+		{
+			GetWorld()->SpawnActor<ANAMountainGoat>(ANAMountainGoat::StaticClass(), SpawnTransform, Params);
+		}
+		else if (Arg1.Equals(TEXT("oryx"), ESearchCase::IgnoreCase))
+		{
+			GetWorld()->SpawnActor<ANAOryx>(ANAOryx::StaticClass(), SpawnTransform, Params);
+		}
 		else
 		{
-			SystemMessage(Caller, TEXT("Usage: NASpawn soldier | creature | dummy | horse | wolf | deer | glider"));
+			SystemMessage(Caller, TEXT("Usage: NASpawn soldier | creature | dummy | horse | wolf | deer | glider | bear | goat | boar | hyena | oryx"));
 		}
 		break;
 	}

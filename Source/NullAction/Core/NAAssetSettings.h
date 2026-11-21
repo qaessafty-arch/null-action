@@ -82,6 +82,11 @@ public:
 	UPROPERTY(EditAnywhere, Config, Category = "Creatures") FNAModelSlot Deer;
 	UPROPERTY(EditAnywhere, Config, Category = "Creatures") FNAModelSlot AshGlider;
 	UPROPERTY(EditAnywhere, Config, Category = "Creatures") FNAModelSlot Boss;
+	UPROPERTY(EditAnywhere, Config, Category = "Creatures") FNAModelSlot FrostBear;
+	UPROPERTY(EditAnywhere, Config, Category = "Creatures") FNAModelSlot MountainGoat;
+	UPROPERTY(EditAnywhere, Config, Category = "Creatures") FNAModelSlot WildBoar;
+	UPROPERTY(EditAnywhere, Config, Category = "Creatures") FNAModelSlot DuneHyena;
+	UPROPERTY(EditAnywhere, Config, Category = "Creatures") FNAModelSlot Oryx;
 
 	// ----- Environment (streamed terrain) -----
 	/** Ground material for the procedural terrain (e.g. a Quixel/Fab landscape-style material). Vertex colour = surface type. */
@@ -98,6 +103,11 @@ public:
 	UPROPERTY(EditAnywhere, Config, Category = "Environment") float BushScale = 1.f;
 	/** Stumps, fallen trunks, mossy stones scattered on the forest floor (optional). */
 	UPROPERTY(EditAnywhere, Config, Category = "Environment") TArray<TSoftObjectPtr<UStaticMesh>> ForestDetailMeshes;
+	/** Ember Desert: trees (quiver trees), boulders and dry bushes. */
+	UPROPERTY(EditAnywhere, Config, Category = "Environment|Desert") TArray<TSoftObjectPtr<UStaticMesh>> DesertTreeMeshes;
+	UPROPERTY(EditAnywhere, Config, Category = "Environment|Desert") TArray<TSoftObjectPtr<UStaticMesh>> DesertRockMeshes;
+	UPROPERTY(EditAnywhere, Config, Category = "Environment|Desert") TSoftObjectPtr<UStaticMesh> DesertBushMesh;
+	UPROPERTY(EditAnywhere, Config, Category = "Environment|Desert") float DesertTreeScale = 1.f;
 
 	// ----- Weapons -----
 	UPROPERTY(EditAnywhere, Config, Category = "Weapons") FNAWeaponAssets Pistol;

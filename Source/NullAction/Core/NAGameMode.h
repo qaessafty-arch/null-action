@@ -131,6 +131,16 @@ private:
 	void SpawnWildHorse();
 	void SpawnWolf();
 
+	// ----- Biome wildlife (NAGameMode_Wildlife.cpp) -----
+	/** Every few seconds: keep a few animals of the local biome around each player, remove far ones. */
+	void StartWildlife();
+	void TickWildlife();
+	void SpawnAmbientAnimals(const FVector& Near);
+	FTimerHandle WildlifeTimer;
+	/** Wildlife animals kept within ~200 m of each player, and in the whole world. */
+	UPROPERTY(EditDefaultsOnly, Category = "NullAction|Wildlife") int32 WildlifePerPlayer = 6;
+	UPROPERTY(EditDefaultsOnly, Category = "NullAction|Wildlife") int32 MaxWildlife = 32;
+
 	// ----- World events (NAGameMode_Events.cpp) -----
 	enum class EWorldEvent : uint8 { None, Sighting, Supply, Beacon, Storm };
 	void ScheduleNextWorldEvent(float DelaySeconds);

@@ -256,7 +256,7 @@ void ANAHUD::DrawBinocularScan(ANAPlayerCharacter* Player, float ScreenW, float 
 	{
 		static const TCHAR* Moods[] = { TEXT("roaming"), TEXT("stalking"), TEXT("HUNTING"), TEXT("fleeing") };
 		Lines.Add(FString::Printf(TEXT("%s  -  %s"), *Creature->GetSpeciesName().ToUpper(), Moods[FMath::Clamp(static_cast<int32>(Creature->GetMood()), 0, 3)]));
-		Lines.Add(Creature->IsA<ANAWolf>() ? TEXT("Pack hunter: one wolf calls the others. Weak spot: head.")
+		Lines.Add(Creature->IsPackHunter() ? TEXT("Pack hunter: one calls the others. Weak spot: head.")
 			: TEXT("Ambush predator, bolder at night. Weak spot: the glowing eyes (head)."));
 		Lines.Add(TEXT("Counter: bait distracts it, snare traps hold it, the bow hits it hard."));
 		TargetHealth = Creature->GetHealthComponent();

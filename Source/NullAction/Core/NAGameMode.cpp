@@ -30,6 +30,7 @@
 #include "Creatures/NAWolf.h"
 #include "Creatures/NADeer.h"
 #include "Creatures/NASkyMount.h"
+#include "Creatures/NAWildlife.h"
 #include "Core/NAPlayerState.h"
 #include "Combat/NAHealthComponent.h"
 #include "GameFramework/GameStateBase.h"
@@ -330,9 +331,9 @@ void ANAGameMode::SpawnArenaContent()
 		SpawnBoss();
 	}
 
-	// A wild horse herd grazing on the open grassland west of the arena.
+	// A wild horse herd grazing on the open Ashen Grassland, west of the arena.
 	{
-		const FVector2D Herd(2500.f, -9500.f);
+		const FVector2D Herd(6000.f, -55000.f);
 		HorseHerdCenter = FVector(Herd.X, Herd.Y, NATerrain::HeightAt(Herd.X, Herd.Y) + 120.f);
 		for (int32 Index = 0; Index < 4; ++Index)
 		{
@@ -340,15 +341,15 @@ void ANAGameMode::SpawnArenaContent()
 		}
 	}
 
-	// Whispering Pines (south-west): a wolf pack's den, and deer grazing nearby.
+	// Whispering Pines (south, about 1 km out): a wolf pack's den, and deer grazing nearby.
 	{
-		const FVector2D Den(-11000.f, -8000.f);
+		const FVector2D Den(-105000.f, -12000.f);
 		WolfDenLocation = FVector(Den.X, Den.Y, NATerrain::HeightAt(Den.X, Den.Y) + 60.f);
 		for (int32 Index = 0; Index < 3; ++Index)
 		{
 			SpawnWolf();
 		}
-		const FVector2D Herd(-7000.f, -3500.f);
+		const FVector2D Herd(-90000.f, 8000.f);
 		DeerHerdCenter = FVector(Herd.X, Herd.Y, NATerrain::HeightAt(Herd.X, Herd.Y) + 90.f);
 		for (int32 Index = 0; Index < 4; ++Index)
 		{
@@ -356,9 +357,9 @@ void ANAGameMode::SpawnArenaContent()
 		}
 	}
 
-	// Ash Glider roost on the Grey Peaks foothills (north-east).
+	// Ash Glider roost on the Frostfang Peaks foothills (north, about 900 m out).
 	{
-		const FVector2D Roost(14500.f, -4000.f);
+		const FVector2D Roost(90000.f, 6000.f);
 		SkyRoostLocation = FVector(Roost.X, Roost.Y, NATerrain::HeightAt(Roost.X, Roost.Y) + 120.f);
 		SpawnSkyMount();
 		SpawnSkyMount();
@@ -366,6 +367,7 @@ void ANAGameMode::SpawnArenaContent()
 
 	ScheduleNextWorldEvent(240.f); // First world event a few minutes in.
 	SpawnShipwreck();
+	StartWildlife(); // Biome animals around players: bears and goats, hyenas and oryx, boars, wolves and deer.
 }
 
 void ANAGameMode::SpawnBoss()
@@ -400,6 +402,15 @@ void ANAGameMode::OnHorseKilled(ANAHorse* Horse, AController* Killer)
 	if (Horse && Horse->IsA<ANASkyMount>())
 	{
 		GetWorldTimerManager().SetTimer(Handle, this, &ANAGameMode::SpawnSkyMount, 400.f, false);
+		return;
+	}
+	if (Horse && Horse->Tags.Contains(TEXT("NA.Ambient")))
+	{
+		// Biome wildlife: XP for game animals, no fixed-herd respawn (the wildlife spawner refills).
+		if (Horse->IsA<ANADeer>())
+		{
+			AwardXP(Killer, 20, Horse->IsA<ANAMountainGoat>() ? TEXT("Mountain Goat") : Horse->IsA<ANAOryx>() ? TEXT("Oryx") : TEXT("Deer"));
+		}
 		return;
 	}
 	if (Horse && Horse->IsA<ANADeer>())
@@ -609,6 +620,7 @@ void ANAGameMode::OnCreatureKilled(ANACreature* Creature, AController* Killer)
 	{
 	case 0:  GetWorldTimerManager().SetTimer(Handle, this, &ANAGameMode::SpawnCreature, CreatureRespawnSeconds, false); break;
 	case 1:  GetWorldTimerManager().SetTimer(Handle, this, &ANAGameMode::SpawnWolf, CreatureRespawnSeconds * 2.f, false); break;
+	case 3:  break; // Biome wildlife: the wildlife spawner refills the area.
 	default: OnEventCreatureKilled(Creature, Killer); break; // World-event creature: no respawn.
 	}
 }
