@@ -10,6 +10,16 @@ The settings are saved to `Config/DefaultGame.ini`.
 
 ---
 
+## 0. Fastest route: the free RealAssets pack (v2.3, one click)
+
+1. Extract **NullAction_RealAssets.zip** into the project folder, so you have `<Project>/RealAssets/Models` and `<Project>/RealAssets/Terrain` next to `NullAction.uproject`.
+2. Open the project, then click **Tools → Execute Python Script...** and pick `Scripts/ImportRealAssets.py`. It takes a few minutes; the big trees are slow.
+3. When the "Imported N models" box appears, restart the editor and press Play.
+
+You get photo-scanned firs, rocks, stumps, grass, bushes, a stone fire pit, a military crate, a pistol, a rifle, and a terrain material built from aerial photos. The slots in Project Settings → Game → NULL-ACTION Assets are already filled in, and you can change any of them there.
+
+If a gun points the wrong way, set its Model → Rotation Yaw to 180 (or 90 / -90). With Rotation left at 0, the game turns it automatically.
+
 ## 1. Where to get assets (free and properly licensed for Unreal projects)
 
 | Source | What you get | Cost / licence |

@@ -1,6 +1,38 @@
 # NULL-ACTION — Development Status
 
-_Last updated: 2026-11-08 — v2.2: realism hookup (weapon/building/crate models, sounds, ambience, music, Niagara effects, renderer tuned for photo-real assets). **v2.1.1 builds and runs on the owner's PC (confirmed)**, so v2.0 and v2.1 compile too. v2.2 not yet built._
+_Last updated: 2026-11-21 — v2.3: real 3D pack (free CC0 Poly Haven models + one-click import script). **v2.1.1 builds and runs on the owner's PC (confirmed).** v2.2 and v2.3 not yet built._
+
+## v2.3: real 3D pack (CC0) + one-click import
+
+Status: **written, not yet compiled or tested (v2.3).** The pack's files were converted and checked here (they load, sizes measured); importing them into Unreal has not been tested yet.
+
+- **RealAssets pack (separate ZIP, ~200 MB, all CC0 from Poly Haven):**
+  - Trees: full-size firs (6–15 m).
+  - Rocks: boulders and mossy rocks.
+  - Forest floor: a stump and a fallen trunk.
+  - Plants: meadow grass and a bush.
+  - Props: stone fire pit (campfire), wooden military crate (loot crate).
+  - Weapons: service pistol, bolt-action rifle (used for the assault and sniper rifles).
+  - Terrain: aerial grass and rock photo textures.
+- **Scripts/ImportRealAssets.py:** one run in the editor imports everything to fixed paths.
+  - Turns on Nanite.
+  - Adds simple collision to rocks, stumps and the crate.
+  - Builds the terrain material M_NA_Terrain: grass/rock/snow blend, cliffs turn to rock automatically on steep slopes, large-scale colour variation so it doesn't tile.
+- **Config/DefaultGame.ini** has the asset slots pre-filled with those paths. A slot only loads once its asset exists, so it's harmless before import.
+- **Code:**
+  - Terrain uses one material instance per surface (grass, forest floor, rock, snow, lake mud).
+  - Real trees are visual only, with a hidden trunk collider, so you hit the trunk and not the crown; wood gathering still works.
+  - Trees lean slightly at random.
+  - New slots: Forest Detail Meshes (stumps, fallen trunks, mossy stones between trees) and Bush Scale.
+  - Real gun models turn to face forward automatically.
+  - Fixed: a real loot-crate model would have moved the crate to the world origin. It now sits on its own child part.
+- Plugins enabled (editor only): Python Editor Script Plugin, Editor Scripting Utilities.
+- **ASSET_LICENSES.md** credits Poly Haven.
+
+Honest limits:
+- No real characters or animals yet: Poly Haven has no rigged humans or animals. Those still need a free Fab/Mixamo pick (see Docs/REAL_ASSETS_GUIDE.md).
+- The high-detail trees rely on Nanite. A GPU without Nanite support (older than about GTX 1000 / RX 400) will be slow.
+- No wind animation on the trees yet.
 
 ## v2.2: realism hookup (models, sound, effects, renderer)
 

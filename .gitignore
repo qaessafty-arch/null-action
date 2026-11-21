@@ -23,3 +23,7 @@ Plugins/*/Intermediate/
 
 # Local archives (e.g. project ZIPs sent to the owner)
 *.zip
+
+# Real-asset pack (downloaded separately, ~200 MB)
+RealAssets/
+__pycache__/

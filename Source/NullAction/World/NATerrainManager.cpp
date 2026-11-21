@@ -369,12 +369,34 @@ void ANATerrainManager::BuildGround(FNATerrainChunk& Chunk, const FIntPoint& Key
 	}
 
 	const TArray<FProcMeshTangent> NoTangents;
-	UMaterialInterface* RealGround = nullptr;
+	// The real terrain material (if imported) gets one instance per surface type. Its parameters say how
+	// much rock / snow to blend in and how to tint it, so grass, forest floor, cliffs, snow and lake mud
+	// all come from the same photo-scanned textures.
+	if (RealGroundMaterials.Num() == 0)
 	{
 		const TSoftObjectPtr<UMaterialInterface>& Configured = UNAAssetSettings::Get()->TerrainMaterial;
 		if (!Configured.IsNull() && FPackageName::DoesPackageExist(Configured.ToSoftObjectPath().GetLongPackageName()))
 		{
-			RealGround = Configured.LoadSynchronous();
+			if (UMaterialInterface* RealGround = Configured.LoadSynchronous())
+			{
+				struct FSurfaceLook { float RockMix; float SnowMix; FLinearColor Tint; };
+				const FSurfaceLook Looks[SurfaceCount] =
+				{
+					{ 0.00f, 0.f, FLinearColor(1.00f, 1.00f, 1.00f) }, // Grass
+					{ 0.15f, 0.f, FLinearColor(0.62f, 0.58f, 0.48f) }, // Forest floor: darker, needle litter
+					{ 1.00f, 0.f, FLinearColor(1.00f, 1.00f, 1.00f) }, // Rock
+					{ 0.35f, 1.f, FLinearColor(1.00f, 1.00f, 1.00f) }, // Snow
+					{ 0.70f, 0.f, FLinearColor(1.15f, 1.00f, 0.78f) }, // Sand / lake mud
+				};
+				for (int32 Surface = 0; Surface < SurfaceCount; ++Surface)
+				{
+					UMaterialInstanceDynamic* Look = UMaterialInstanceDynamic::Create(RealGround, this);
+					Look->SetScalarParameterValue(TEXT("RockAmount"), Looks[Surface].RockMix);
+					Look->SetScalarParameterValue(TEXT("SnowAmount"), Looks[Surface].SnowMix);
+					Look->SetVectorParameterValue(TEXT("Tint"), Looks[Surface].Tint);
+					RealGroundMaterials.Add(Look);
+				}
+			}
 		}
 	}
 	for (int32 Surface = 0; Surface < SurfaceCount; ++Surface)
@@ -385,9 +407,9 @@ void ANATerrainManager::BuildGround(FNATerrainChunk& Chunk, const FIntPoint& Key
 			continue;
 		}
 		Ground->CreateMeshSection_LinearColor(Surface, Section.Vertices, Section.Triangles, Section.Normals, Section.UVs, Section.Colors, NoTangents, /*bCreateCollision*/ true);
-		if (RealGround)
+		if (RealGroundMaterials.IsValidIndex(Surface))
 		{
-			Ground->SetMaterial(Surface, RealGround);
+			Ground->SetMaterial(Surface, RealGroundMaterials[Surface]);
 		}
 		else if (SurfaceMaterials.IsValidIndex(Surface))
 		{
@@ -436,13 +458,21 @@ void ANATerrainManager::BuildScatter(FNATerrainChunk& Chunk, const FIntPoint& Ke
 	TArray<UStaticMesh*> RockModels;
 	for (const TSoftObjectPtr<UStaticMesh>& Path : Assets->TreeMeshes) { if (UStaticMesh* Model = NAAssets::LoadStatic(Path)) { TreeModels.Add(Model); } }
 	for (const TSoftObjectPtr<UStaticMesh>& Path : Assets->RockMeshes) { if (UStaticMesh* Model = NAAssets::LoadStatic(Path)) { RockModels.Add(Model); } }
-	auto RealInstances = [this](TArray<TObjectPtr<UInstancedStaticMeshComponent>>& Group, const TArray<UStaticMesh*>& Models, int32 Pick, const TCHAR* Tag)
+	TArray<UStaticMesh*> DetailModels;
+	for (const TSoftObjectPtr<UStaticMesh>& Path : Assets->ForestDetailMeshes) { if (UStaticMesh* Model = NAAssets::LoadStatic(Path)) { DetailModels.Add(Model); } }
+	if (TreeModels.Num() > 0)
+	{
+		// Real trees are visual only; the (hidden) trunk cylinders keep collision and wood gathering,
+		// so you bump into the trunk and not into a box around the whole crown.
+		Chunk.Trunks->SetHiddenInGame(true);
+	}
+	auto RealInstances = [this](TArray<TObjectPtr<UInstancedStaticMeshComponent>>& Group, const TArray<UStaticMesh*>& Models, int32 Pick, const TCHAR* Tag, bool bCollision)
 	{
 		if (Group.Num() != Models.Num())
 		{
 			for (UStaticMesh* Model : Models)
 			{
-				UInstancedStaticMeshComponent* Instances = MakeInstances(Model, nullptr, true);
+				UInstancedStaticMeshComponent* Instances = MakeInstances(Model, nullptr, bCollision);
 				Instances->SetMaterial(0, nullptr); // Use the mesh's own materials.
 				Instances->ComponentTags.Add(Tag);
 				Group.Add(Instances);
@@ -477,9 +507,11 @@ void ANATerrainManager::BuildScatter(FNATerrainChunk& Chunk, const FIntPoint& Ke
 			{
 				if (TreeModels.Num() > 0)
 				{
-					UInstancedStaticMeshComponent* Trees = RealInstances(Chunk.RealTrees, TreeModels, Random.RandRange(0, 1000), TEXT("NA.Tree"));
+					UInstancedStaticMeshComponent* Trees = RealInstances(Chunk.RealTrees, TreeModels, Random.RandRange(0, 1000), TEXT("NA.Tree"), false);
 					const float Size = Random.FRandRange(0.8f, 1.25f) * Assets->TreeScale;
-					Trees->AddInstance(FTransform(FRotator(0.f, Random.FRandRange(0.f, 360.f), 0.f), FVector(X, Y, Z - 10.f), FVector(Size)), true);
+					Trees->AddInstance(FTransform(FRotator(Random.FRandRange(-2.f, 2.f), Random.FRandRange(0.f, 360.f), Random.FRandRange(-2.f, 2.f)), FVector(X, Y, Z - 10.f), FVector(Size)), true);
+					// Hidden trunk collider: about 45 cm thick (scaled with the tree), 7 m tall.
+					Chunk.Trunks->AddInstance(FTransform(FRotator::ZeroRotator, FVector(X, Y, Z + 330.f), FVector(0.45f * Size, 0.45f * Size, 7.f)), true);
 					continue;
 				}
 				// Pine: trunk plus two stacked cones.
@@ -495,11 +527,17 @@ void ANATerrainManager::BuildScatter(FNATerrainChunk& Chunk, const FIntPoint& Ke
 						FVector(Width * 0.7f / 100.f, Width * 0.7f / 100.f, TreeHeight * 0.4f / 100.f)), true);
 				}
 			}
+			else if (DetailModels.Num() > 0 && Z < TreeLine && Roll > 0.82f && Roll <= 0.93f && NATerrain::ForestDensityAt(X, Y) > 0.35f)
+			{
+				// Forest floor: an old stump, a fallen trunk or a mossy stone between the trees.
+				UInstancedStaticMeshComponent* Details = RealInstances(Chunk.RealDetails, DetailModels, Random.RandRange(0, 1000), TEXT("NA.Tree"), true);
+				Details->AddInstance(FTransform(FRotator(0.f, Random.FRandRange(0.f, 360.f), 0.f), FVector(X, Y, Z - 8.f), FVector(Random.FRandRange(0.85f, 1.15f))), true);
+			}
 			else if (Roll > 0.93f)
 			{
 				if (RockModels.Num() > 0)
 				{
-					UInstancedStaticMeshComponent* Rocks = RealInstances(Chunk.RealRocks, RockModels, Random.RandRange(0, 1000), TEXT("NA.Rock"));
+					UInstancedStaticMeshComponent* Rocks = RealInstances(Chunk.RealRocks, RockModels, Random.RandRange(0, 1000), TEXT("NA.Rock"), true);
 					const float RockSize = Random.FRandRange(0.7f, 1.6f) * Assets->RockScale;
 					Rocks->AddInstance(FTransform(FRotator(Random.FRandRange(-10.f, 10.f), Random.FRandRange(0.f, 360.f), 0.f), FVector(X, Y, Z - 20.f), FVector(RockSize)), true);
 					continue;
@@ -570,7 +608,7 @@ void ANATerrainManager::BuildGroundCover(FNATerrainChunk& Chunk, const FIntPoint
 				const float Size = Random.FRandRange(70.f, 160.f);
 				if (RealBush)
 				{
-					Chunk.Bushes->AddInstance(FTransform(FRotator(0.f, Random.FRandRange(0.f, 360.f), 0.f), FVector(X, Y, Z), FVector(Size / 100.f)), true);
+					Chunk.Bushes->AddInstance(FTransform(FRotator(0.f, Random.FRandRange(0.f, 360.f), 0.f), FVector(X, Y, Z), FVector(Size / 100.f * Assets->BushScale)), true);
 				}
 				else
 				{
@@ -612,5 +650,6 @@ void ANATerrainManager::DestroyChunk(FNATerrainChunk& Chunk)
 	if (Chunk.Bushes)  { Chunk.Bushes->DestroyComponent(); }
 	for (UInstancedStaticMeshComponent* Instances : Chunk.RealTrees) { if (Instances) { Instances->DestroyComponent(); } }
 	for (UInstancedStaticMeshComponent* Instances : Chunk.RealRocks) { if (Instances) { Instances->DestroyComponent(); } }
+	for (UInstancedStaticMeshComponent* Instances : Chunk.RealDetails) { if (Instances) { Instances->DestroyComponent(); } }
 	Chunk = FNATerrainChunk();
 }

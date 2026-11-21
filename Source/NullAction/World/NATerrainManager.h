@@ -43,6 +43,8 @@ struct FNATerrainChunk
 	/** Real tree / rock meshes from Project Settings -> NULL-ACTION Assets (one component per mesh). */
 	UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> RealTrees;
 	UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> RealRocks;
+	/** Forest-floor details (stumps, fallen trunks, mossy stones) from the asset settings. */
+	UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> RealDetails;
 };
 
 /**
@@ -91,6 +93,8 @@ protected:
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> BushMaterial;
 	UPROPERTY() TObjectPtr<UStaticMesh> CubeShape;
 	UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> SurfaceMaterials;
+	/** The real terrain material, one instance per surface type (grass, forest floor, rock, snow, sand). */
+	UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> RealGroundMaterials;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> BarkMaterial;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> NeedleMaterial;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> StoneMaterial;

@@ -93,7 +93,26 @@ void ANAWeapon::PostInitializeComponents()
 	{
 		GripMesh->SetVisibility(false);
 		const FBox Bounds = BodyMesh->GetStaticMesh()->GetBoundingBox();
-		Muzzle->SetRelativeLocation(Assets.Model.Offset + Assets.Model.Rotation.RotateVector(FVector(Bounds.Max.X, 0.f, (Bounds.Min.Z + Bounds.Max.Z) * 0.5f) * Assets.Model.Scale));
+		const float MidZ = (Bounds.Min.Z + Bounds.Max.Z) * 0.5f;
+		FRotator ModelRotation = Assets.Model.Rotation;
+		FVector Tip(Bounds.Max.X, 0.f, MidZ);
+		if (ModelRotation.IsNearlyZero())
+		{
+			// No rotation set: a gun model has its origin at the grip, so the barrel is the side that
+			// reaches furthest from it. Turn that side to face forward, whatever axis the importer used.
+			const float Reach[4] = { Bounds.Max.X, -Bounds.Min.X, Bounds.Max.Y, -Bounds.Min.Y };
+			const float Yaws[4] = { 0.f, 180.f, -90.f, 90.f };
+			const FVector Tips[4] = { FVector(Bounds.Max.X, 0.f, MidZ), FVector(Bounds.Min.X, 0.f, MidZ), FVector(0.f, Bounds.Max.Y, MidZ), FVector(0.f, Bounds.Min.Y, MidZ) };
+			int32 Best = 0;
+			for (int32 Side = 1; Side < 4; ++Side)
+			{
+				if (Reach[Side] > Reach[Best]) { Best = Side; }
+			}
+			ModelRotation = FRotator(0.f, Yaws[Best], 0.f);
+			Tip = Tips[Best];
+			BodyMesh->SetRelativeRotation(ModelRotation);
+		}
+		Muzzle->SetRelativeLocation(Assets.Model.Offset + ModelRotation.RotateVector(Tip * Assets.Model.Scale));
 		BodyMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	}
 	if (!FireSound)   { FireSound = NAAssets::LoadSound(Assets.FireSound); }

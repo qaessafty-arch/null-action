@@ -53,12 +53,26 @@ void ANALootContainer::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out
 void ANALootContainer::BeginPlay()
 {
 	Super::BeginPlay();
-	if (NAAssets::ApplyProp(UNAAssetSettings::Get()->LootCrate, Box))
+	// A real crate model replaces the box + lid look. It goes on its own child component: the box is the
+	// root (moving it would move the whole crate) and keeps the collision, just hidden.
+	UStaticMeshComponent* RealModel = NewObject<UStaticMeshComponent>(this, TEXT("RealModel"));
+	RealModel->SetupAttachment(Box);
+	const FNAPropSlot& CrateSlot = UNAAssetSettings::Get()->LootCrate;
+	if (NAAssets::ApplyProp(CrateSlot, RealModel))
 	{
-		Lid->SetVisibility(false); // The real crate model replaces box + lid.
+		const FVector BoxScale = Box->GetRelativeScale3D();
+		RealModel->SetUsingAbsoluteScale(true);
+		RealModel->SetRelativeScale3D(FVector(FMath::Max(0.01f, CrateSlot.Scale)));
+		// Sit the model's base on the bottom of the (scaled 100 cm) box, in the box's scaled space.
+		RealModel->SetRelativeLocation((FVector(0.f, 0.f, -50.f * BoxScale.Z) + CrateSlot.Offset) / BoxScale);
+		RealModel->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		RealModel->RegisterComponent();
+		Box->SetVisibility(false);
+		Lid->SetVisibility(false);
 		OnRep_Opened();
 		return;
 	}
+	RealModel->DestroyComponent();
 	if (UMaterialInstanceDynamic* MID = Box->CreateAndSetMaterialInstanceDynamic(0))
 	{
 		MID->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.18f, 0.22f, 0.1f));

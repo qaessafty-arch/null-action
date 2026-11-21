@@ -95,6 +95,9 @@ public:
 	UPROPERTY(EditAnywhere, Config, Category = "Environment") float TreeScale = 1.f;
 	UPROPERTY(EditAnywhere, Config, Category = "Environment") float RockScale = 1.f;
 	UPROPERTY(EditAnywhere, Config, Category = "Environment") float GrassScale = 1.f;
+	UPROPERTY(EditAnywhere, Config, Category = "Environment") float BushScale = 1.f;
+	/** Stumps, fallen trunks, mossy stones scattered on the forest floor (optional). */
+	UPROPERTY(EditAnywhere, Config, Category = "Environment") TArray<TSoftObjectPtr<UStaticMesh>> ForestDetailMeshes;
 
 	// ----- Weapons -----
 	UPROPERTY(EditAnywhere, Config, Category = "Weapons") FNAWeaponAssets Pistol;
