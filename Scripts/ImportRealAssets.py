@@ -260,6 +260,14 @@ def main():
     terrain = build_terrain_material()
     message = "Imported %d models%s.\nRestart the editor (or press Play) to see them in the world." % (
         models, " and the terrain material" if terrain else " (terrain material FAILED - see Output Log)")
+    try:  # Keep needles and grass blades from vanishing at a distance (see FixFoliage.py).
+        import importlib.util, os as _os
+        spec = importlib.util.spec_from_file_location("na_fix_foliage", _os.path.join(_os.path.dirname(__file__), "FixFoliage.py"))
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        module.fix_foliage()
+    except Exception as error:
+        unreal.log_warning("[NULL-ACTION import] Foliage fix skipped: " + str(error))
     log(message)
     unreal.EditorDialog.show_message("NULL-ACTION real assets", message, unreal.AppMsgType.OK)
 
