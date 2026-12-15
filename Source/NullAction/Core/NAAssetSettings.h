@@ -57,6 +57,30 @@ struct FNAWeaponAssets
 	UPROPERTY(EditAnywhere, Config, Category = "Weapon") TSoftObjectPtr<USoundBase> ReloadSound;
 };
 
+/** What grows and lies around in one land of the map. Meshes are placed at the size they were made. */
+USTRUCT(BlueprintType)
+struct FNABiomeAssets
+{
+	GENERATED_BODY()
+
+	/** Trees: visual only; a hidden trunk collider is added (wood gathering works on it). */
+	UPROPERTY(EditAnywhere, Config, Category = "Biome") TArray<TSoftObjectPtr<UStaticMesh>> Trees;
+	/** Boulders and rock faces: solid, gatherable for stone. */
+	UPROPERTY(EditAnywhere, Config, Category = "Biome") TArray<TSoftObjectPtr<UStaticMesh>> Rocks;
+	/** Stumps, fallen logs, roots, stone piles: solid. */
+	UPROPERTY(EditAnywhere, Config, Category = "Biome") TArray<TSoftObjectPtr<UStaticMesh>> Details;
+	/** Ground cover: grass, flowers, ferns, moss, succulents (no collision, fades out at a distance). */
+	UPROPERTY(EditAnywhere, Config, Category = "Biome") TArray<TSoftObjectPtr<UStaticMesh>> Plants;
+	/** Bushes and shrubs (no collision). */
+	UPROPERTY(EditAnywhere, Config, Category = "Biome") TArray<TSoftObjectPtr<UStaticMesh>> Bushes;
+	/** Extra size multipliers on top of each mesh's own size. */
+	UPROPERTY(EditAnywhere, Config, Category = "Biome") float TreeScale = 1.f;
+	UPROPERTY(EditAnywhere, Config, Category = "Biome") float RockScale = 1.f;
+	UPROPERTY(EditAnywhere, Config, Category = "Biome") float PlantScale = 1.f;
+	/** How thickly plants cover the ground: 1 = normal, 2 = twice as many. */
+	UPROPERTY(EditAnywhere, Config, Category = "Biome") float PlantDensity = 1.f;
+};
+
 /**
  * Project Settings -> Game -> NULL-ACTION Assets.
  * Plug real 3D assets into the game without changing code. Every slot is optional: an empty slot keeps the
@@ -91,23 +115,11 @@ public:
 	// ----- Environment (streamed terrain) -----
 	/** Ground material for the procedural terrain (e.g. a Quixel/Fab landscape-style material). Vertex colour = surface type. */
 	UPROPERTY(EditAnywhere, Config, Category = "Environment") TSoftObjectPtr<UMaterialInterface> TerrainMaterial;
-	/** Tree meshes (one is picked per tree). Pivot at the base; ~10-17 m tall looks right. */
-	UPROPERTY(EditAnywhere, Config, Category = "Environment") TArray<TSoftObjectPtr<UStaticMesh>> TreeMeshes;
-	UPROPERTY(EditAnywhere, Config, Category = "Environment") TArray<TSoftObjectPtr<UStaticMesh>> RockMeshes;
-	UPROPERTY(EditAnywhere, Config, Category = "Environment") TSoftObjectPtr<UStaticMesh> GrassMesh;
-	UPROPERTY(EditAnywhere, Config, Category = "Environment") TSoftObjectPtr<UStaticMesh> BushMesh;
-	/** Uniform scale for real tree meshes (1 = as authored). */
-	UPROPERTY(EditAnywhere, Config, Category = "Environment") float TreeScale = 1.f;
-	UPROPERTY(EditAnywhere, Config, Category = "Environment") float RockScale = 1.f;
-	UPROPERTY(EditAnywhere, Config, Category = "Environment") float GrassScale = 1.f;
-	UPROPERTY(EditAnywhere, Config, Category = "Environment") float BushScale = 1.f;
-	/** Stumps, fallen trunks, mossy stones scattered on the forest floor (optional). */
-	UPROPERTY(EditAnywhere, Config, Category = "Environment") TArray<TSoftObjectPtr<UStaticMesh>> ForestDetailMeshes;
-	/** Ember Desert: trees (quiver trees), boulders and dry bushes. */
-	UPROPERTY(EditAnywhere, Config, Category = "Environment|Desert") TArray<TSoftObjectPtr<UStaticMesh>> DesertTreeMeshes;
-	UPROPERTY(EditAnywhere, Config, Category = "Environment|Desert") TArray<TSoftObjectPtr<UStaticMesh>> DesertRockMeshes;
-	UPROPERTY(EditAnywhere, Config, Category = "Environment|Desert") TSoftObjectPtr<UStaticMesh> DesertBushMesh;
-	UPROPERTY(EditAnywhere, Config, Category = "Environment|Desert") float DesertTreeScale = 1.f;
+	/** What grows and lies around in each land of the map (Scripts/ImportRealAssets.py fills these). */
+	UPROPERTY(EditAnywhere, Config, Category = "Biomes") FNABiomeAssets Grassland;
+	UPROPERTY(EditAnywhere, Config, Category = "Biomes") FNABiomeAssets Forest;
+	UPROPERTY(EditAnywhere, Config, Category = "Biomes") FNABiomeAssets Mountains;
+	UPROPERTY(EditAnywhere, Config, Category = "Biomes") FNABiomeAssets Desert;
 
 	// ----- Weapons -----
 	UPROPERTY(EditAnywhere, Config, Category = "Weapons") FNAWeaponAssets Pistol;

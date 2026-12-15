@@ -8,8 +8,19 @@ leaving bare trunks. "Preserve Area" stops that. Run once after ImportRealAssets
 import unreal
 
 ROOT = "/Game/NullAction/Real"
-FOLIAGE = ["SM_FirTree_C", "SM_FirYoung_A", "SM_FirYoung_B", "SM_FirYoung_C", "SM_Grass_B", "SM_Grass_A", "SM_Bush_A", "SM_Bush_B",
-           "SM_QuiverTree_A", "SM_QuiverTree_B", "SM_DesertBush"]
+
+
+def foliage_meshes():
+    """Trees, plants and bushes listed in RealAssets/pack.json."""
+    import json
+    import os
+    path = os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "RealAssets", "pack.json")
+    if not os.path.isfile(path):
+        return []
+    roles = ("trees", "plants", "bushes")
+    return [m["mesh"] for m in json.load(open(path))["meshes"] if any(u.split(":")[1] in roles for u in m["use"])]
+
+
 assets = unreal.EditorAssetLibrary
 
 
@@ -31,7 +42,7 @@ def preserve_area(settings):
 
 def fix_foliage():
     fixed = 0
-    for name in FOLIAGE:
+    for name in foliage_meshes():
         path = ROOT + "/" + name + "/" + name
         if not assets.does_asset_exist(path):
             continue

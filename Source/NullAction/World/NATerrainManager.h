@@ -51,6 +51,16 @@ namespace NATerrain
 	inline FVector2D CraterCenter() { return FVector2D(12500.f, 6500.f); }
 }
 
+/** One biome's meshes by kind (0 trees, 1 rocks, 2 details, 3 plants, 4 bushes) and its size/density settings. */
+struct FNALoadedBiome
+{
+	TArray<UStaticMesh*> Meshes[5];
+	float TreeScale = 1.f;
+	float RockScale = 1.f;
+	float PlantScale = 1.f;
+	float PlantDensity = 1.f;
+};
+
 USTRUCT()
 struct FNATerrainChunk
 {
@@ -63,15 +73,10 @@ struct FNATerrainChunk
 	/** Cosmetic ground cover (clients only, no collision, culled at a distance). */
 	UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Grass;
 	UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Bushes;
-	/** Real tree / rock meshes from Project Settings -> NULL-ACTION Assets (one component per mesh). */
-	UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> RealTrees;
-	UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> RealRocks;
-	/** Forest-floor details (stumps, fallen trunks, mossy stones) from the asset settings. */
-	UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> RealDetails;
-	/** Ember Desert: quiver trees, sandstone boulders and dry bushes. */
-	UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> RealDesertTrees;
-	UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> RealDesertRocks;
-	UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> DesertBushes;
+	/** Real meshes from Project Settings -> NULL-ACTION Assets: one component per mesh and kind, made when first used. */
+	UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> RealMeshes;
+	/** The kind of each entry in RealMeshes (tree, rock, detail, plant, bush). */
+	UPROPERTY() TArray<uint8> RealKinds;
 };
 
 /**
@@ -120,6 +125,15 @@ protected:
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> BushMaterial;
 	UPROPERTY() TObjectPtr<UStaticMesh> CubeShape;
 	UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> SurfaceMaterials;
+	/** Biome meshes loaded once from the asset settings: [biome][kind] -> meshes. Kept alive here. */
+	UPROPERTY() TArray<TObjectPtr<UStaticMesh>> LoadedBiomeMeshes;
+	FNALoadedBiome LoadedBiomes[4];
+	bool bBiomesLoaded = false;
+	bool bAnyRealBiomeMesh = false;
+	void LoadBiomeAssets();
+	/** The component holding instances of Mesh as Kind in Chunk (created on first use). */
+	UInstancedStaticMeshComponent* RealComponent(FNATerrainChunk& Chunk, UStaticMesh* Mesh, uint8 Kind);
+
 	/** The real terrain material, one instance per surface type (grass, forest floor, rock, snow, sand). */
 	UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> RealGroundMaterials;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> BarkMaterial;

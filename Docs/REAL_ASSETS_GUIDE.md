@@ -46,9 +46,7 @@ Keep a note of each asset and its licence in `Docs/ASSET_LICENSES.md`.
    - one **bush**.
 3. Go to **Project Settings → NULL-ACTION Assets → Environment** and set:
    - **Terrain Material**: the ground material's instance (`MI_...`). The terrain also writes a vertex colour per surface type (grass, forest, rock, snow, sand) if your material wants to tint by it.
-   - **Tree Meshes**: add each tree static mesh. **Tree Scale**: 1.0 (try 0.8–1.5).
-   - **Rock Meshes**: add the rocks. **Rock Scale** to taste.
-   - **Grass Mesh**, **Bush Mesh**, **Grass Scale**.
+   - **Biomes → Grassland / Forest / Mountains / Desert**: each has **Trees**, **Rocks**, **Details** (logs, stumps), **Plants** (grass, flowers, ferns) and **Bushes** lists, plus scale and density. Add your meshes to the land they belong to.
 4. Press Play. The streamed world rebuilds with the real meshes. Trees and rocks keep working for gathering (E).
 
 Tips:
@@ -111,7 +109,7 @@ Everything stays optional: fill what you have, and the rest keeps the stand-ins.
 
 ## 5. A realistic "shopping list" (all free), in the order that matters most
 1. **Third Person pack** (human player, already animated).
-2. **Megascans**: 1 ground, 3 rocks, 2–3 trees, grass, bush, filled into **Environment**.
+2. **Megascans**: 1 ground, 3 rocks, 2–3 trees, grass, bush, added to the **Biomes** lists.
 3. **Forest and night ambience + rain loop + footsteps**, into **Sound**. Sound makes the biggest jump in "realism" after the visuals.
 4. **One rifle and one pistol model + gunshot sounds**, into **Weapons**.
 5. **Muzzle flash, impact and blood Niagara**, into **Effects**.

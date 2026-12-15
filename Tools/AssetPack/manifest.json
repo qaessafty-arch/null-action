@@ -1,0 +1,520 @@
+{
+ "_comment": "Real-asset pack recipe. Every asset is CC0 from Poly Haven (polyhaven.com). 'out' is the Unreal mesh name; several variants become out_A, out_B... 'pick' keeps those object indices, 'max' the first N. 'scale' is baked into the mesh. 'use' says where the game places it: <biome>:<role> (biomes grassland/forest/mountains/desert; roles trees/rocks/details/plants/bushes) or prop:/weapon: slots. 'merge' joins all parts into one mesh; with 'centre' the merged patch is centred on its origin.",
+ "assets": [
+  {
+   "id": "fir_tree_01",
+   "out": "SM_FirTree",
+   "pick": [
+    2
+   ],
+   "use": [
+    "forest:trees",
+    "mountains:trees"
+   ]
+  },
+  {
+   "id": "fir_sapling_medium",
+   "out": "SM_FirYoung",
+   "use": [
+    "forest:trees",
+    "mountains:trees"
+   ]
+  },
+  {
+   "id": "pine_sapling_small",
+   "out": "SM_PineSapling",
+   "max": 2,
+   "use": [
+    "forest:plants"
+   ]
+  },
+  {
+   "id": "fir_sapling",
+   "out": "SM_FirSapling",
+   "max": 2,
+   "use": [
+    "forest:plants",
+    "mountains:plants"
+   ]
+  },
+  {
+   "id": "rock_moss_set_01",
+   "out": "SM_MossRock",
+   "max": 3,
+   "use": [
+    "forest:rocks"
+   ]
+  },
+  {
+   "id": "rock_moss_set_02",
+   "out": "SM_MossRockB",
+   "max": 3,
+   "use": [
+    "forest:rocks"
+   ]
+  },
+  {
+   "id": "tree_stump_01",
+   "out": "SM_Stump",
+   "use": [
+    "forest:details"
+   ]
+  },
+  {
+   "id": "tree_stump_02",
+   "out": "SM_StumpB",
+   "use": [
+    "forest:details",
+    "mountains:details"
+   ]
+  },
+  {
+   "id": "dead_tree_trunk",
+   "out": "SM_FallenLog",
+   "use": [
+    "forest:details",
+    "grassland:details"
+   ]
+  },
+  {
+   "id": "dead_tree_trunk_02",
+   "out": "SM_DeadTrunk",
+   "use": [
+    "forest:details",
+    "mountains:details"
+   ]
+  },
+  {
+   "id": "root_cluster_01",
+   "out": "SM_Roots",
+   "use": [
+    "forest:details"
+   ]
+  },
+  {
+   "id": "fern_02",
+   "out": "SM_Fern",
+   "max": 3,
+   "scale": 1.3,
+   "use": [
+    "forest:plants"
+   ]
+  },
+  {
+   "id": "moss_01",
+   "out": "SM_Moss",
+   "use": [
+    "forest:plants",
+    "mountains:plants"
+   ],
+   "merge": true,
+   "centre": true,
+   "scale": 3.0
+  },
+  {
+   "id": "pine_roots",
+   "out": "SM_PineRoots",
+   "use": [
+    "forest:plants"
+   ]
+  },
+  {
+   "id": "dry_branches_medium_01",
+   "out": "SM_Branches",
+   "use": [
+    "forest:plants"
+   ]
+  },
+  {
+   "id": "shrub_03",
+   "out": "SM_ShrubLow",
+   "max": 2,
+   "use": [
+    "forest:plants",
+    "grassland:plants"
+   ]
+  },
+  {
+   "id": "nettle_plant",
+   "out": "SM_Nettle",
+   "use": [
+    "forest:plants",
+    "grassland:plants"
+   ],
+   "merge": true,
+   "centre": true
+  },
+  {
+   "id": "shrub_02",
+   "out": "SM_Bush",
+   "max": 2,
+   "scale": 0.7,
+   "use": [
+    "forest:bushes",
+    "grassland:bushes"
+   ]
+  },
+  {
+   "id": "searsia_lucida",
+   "out": "SM_Searsia",
+   "max": 2,
+   "scale": 1.5,
+   "use": [
+    "grassland:trees"
+   ]
+  },
+  {
+   "id": "island_tree_02",
+   "out": "SM_MeadowTree",
+   "max": 2,
+   "scale": 1.4,
+   "use": [
+    "grassland:trees"
+   ]
+  },
+  {
+   "id": "boulder_01",
+   "out": "SM_Boulder",
+   "use": [
+    "grassland:rocks",
+    "mountains:rocks"
+   ]
+  },
+  {
+   "id": "namaqualand_boulder_04",
+   "out": "SM_BoulderB",
+   "use": [
+    "grassland:rocks"
+   ]
+  },
+  {
+   "id": "namaqualand_boulder_02",
+   "out": "SM_BoulderC",
+   "use": [
+    "grassland:rocks",
+    "desert:rocks"
+   ]
+  },
+  {
+   "id": "grass_medium_02",
+   "out": "SM_Grass",
+   "max": 3,
+   "scale": 2.4,
+   "use": [
+    "grassland:plants",
+    "mountains:plants"
+   ]
+  },
+  {
+   "id": "grass_medium_01",
+   "out": "SM_TallGrass",
+   "max": 2,
+   "scale": 1.2,
+   "use": [
+    "grassland:plants"
+   ]
+  },
+  {
+   "id": "grass_bermuda_01",
+   "out": "SM_Bermuda",
+   "scale": 1.2,
+   "use": [
+    "grassland:plants"
+   ],
+   "merge": true,
+   "centre": true
+  },
+  {
+   "id": "dandelion_01",
+   "out": "SM_Dandelion",
+   "max": 2,
+   "scale": 1.4,
+   "use": [
+    "grassland:plants"
+   ]
+  },
+  {
+   "id": "flower_ursinia",
+   "out": "SM_FlowerUrsinia",
+   "max": 1,
+   "scale": 1.3,
+   "use": [
+    "grassland:plants"
+   ]
+  },
+  {
+   "id": "flower_gazania",
+   "out": "SM_FlowerGazania",
+   "use": [
+    "grassland:plants"
+   ],
+   "merge": true,
+   "centre": true
+  },
+  {
+   "id": "flower_empodium",
+   "out": "SM_FlowerEmpodium",
+   "max": 1,
+   "scale": 1.3,
+   "use": [
+    "grassland:plants"
+   ]
+  },
+  {
+   "id": "weed_plant_02",
+   "out": "SM_Weed",
+   "max": 2,
+   "scale": 1.5,
+   "use": [
+    "grassland:plants"
+   ]
+  },
+  {
+   "id": "shrub_04",
+   "out": "SM_ShrubSmall",
+   "scale": 1.8,
+   "use": [
+    "grassland:bushes",
+    "mountains:bushes"
+   ]
+  },
+  {
+   "id": "rock_face_01",
+   "out": "SM_RockFace",
+   "use": [
+    "mountains:rocks"
+   ]
+  },
+  {
+   "id": "rock_face_02",
+   "out": "SM_RockFaceB",
+   "use": [
+    "mountains:rocks"
+   ]
+  },
+  {
+   "id": "mountainside",
+   "out": "SM_Mountainside",
+   "scale": 0.7,
+   "use": [
+    "mountains:rocks"
+   ]
+  },
+  {
+   "id": "namaqualand_cliff_01",
+   "out": "SM_Cliff",
+   "use": [
+    "mountains:rocks",
+    "desert:rocks"
+   ]
+  },
+  {
+   "id": "namaqualand_boulder_06",
+   "out": "SM_BoulderD",
+   "use": [
+    "mountains:rocks",
+    "desert:rocks"
+   ]
+  },
+  {
+   "id": "quiver_tree_01",
+   "out": "SM_QuiverTree",
+   "scale": 1.7,
+   "use": [
+    "desert:trees"
+   ]
+  },
+  {
+   "id": "quiver_tree_02",
+   "out": "SM_QuiverTreeB",
+   "scale": 2.2,
+   "use": [
+    "desert:trees"
+   ]
+  },
+  {
+   "id": "othonna_cerarioides",
+   "out": "SM_Othonna",
+   "max": 2,
+   "scale": 1.3,
+   "use": [
+    "desert:trees"
+   ]
+  },
+  {
+   "id": "searsia_burchellii",
+   "out": "SM_DesertTree",
+   "max": 2,
+   "scale": 1.3,
+   "use": [
+    "desert:trees"
+   ]
+  },
+  {
+   "id": "dead_quiver_trunk",
+   "out": "SM_DeadQuiver",
+   "scale": 1.6,
+   "use": [
+    "desert:details"
+   ]
+  },
+  {
+   "id": "namaqualand_boulder_03",
+   "out": "SM_DesertBoulder",
+   "use": [
+    "desert:rocks"
+   ]
+  },
+  {
+   "id": "namaqualand_boulder_05",
+   "out": "SM_DesertBoulderB",
+   "scale": 1.5,
+   "use": [
+    "desert:rocks"
+   ]
+  },
+  {
+   "id": "namaqualand_boulders_01",
+   "out": "SM_DesertStones",
+   "scale": 1.5,
+   "use": [
+    "desert:details"
+   ]
+  },
+  {
+   "id": "dead_quiver_branch_01",
+   "out": "SM_QuiverBranch",
+   "use": [
+    "desert:plants"
+   ]
+  },
+  {
+   "id": "dry_quiver_leaf",
+   "out": "SM_QuiverLeaf",
+   "use": [
+    "desert:plants"
+   ]
+  },
+  {
+   "id": "namaqualand_rocks_01",
+   "out": "SM_Pebbles",
+   "use": [
+    "desert:plants"
+   ],
+   "merge": true,
+   "centre": true
+  },
+  {
+   "id": "namaqualand_stones_01",
+   "out": "SM_Stones",
+   "use": [
+    "desert:plants",
+    "mountains:plants"
+   ],
+   "merge": true,
+   "centre": true
+  },
+  {
+   "id": "cheiridopsis_succulent",
+   "out": "SM_Succulent",
+   "max": 2,
+   "scale": 1.3,
+   "use": [
+    "desert:plants"
+   ]
+  },
+  {
+   "id": "crystalline_iceplant",
+   "out": "SM_IcePlant",
+   "max": 2,
+   "use": [
+    "desert:plants"
+   ]
+  },
+  {
+   "id": "flower_heliophila",
+   "out": "SM_Heliophila",
+   "max": 2,
+   "use": [
+    "desert:plants"
+   ]
+  },
+  {
+   "id": "wild_rooibos_bush",
+   "out": "SM_DesertBush",
+   "max": 3,
+   "scale": 1.8,
+   "use": [
+    "desert:bushes"
+   ]
+  },
+  {
+   "id": "didelta_spinosa",
+   "out": "SM_Didelta",
+   "max": 2,
+   "scale": 0.6,
+   "use": [
+    "desert:bushes"
+   ]
+  },
+  {
+   "id": "stone_fire_pit",
+   "out": "SM_FirePit",
+   "use": [
+    "prop:campfire"
+   ]
+  },
+  {
+   "id": "wooden_military_crate",
+   "res": "2k",
+   "out": "SM_Crate",
+   "merge": true,
+   "use": [
+    "prop:crate"
+   ]
+  },
+  {
+   "id": "service_pistol",
+   "res": "2k",
+   "out": "SM_Pistol",
+   "merge": true,
+   "exclude": [
+    "_b",
+    "magazine_empty",
+    "bullet"
+   ],
+   "offset": [
+    0.09,
+    -0.01,
+    0
+   ],
+   "use": [
+    "weapon:pistol"
+   ]
+  },
+  {
+   "id": "bolt_action_rifle_7_62",
+   "out": "SM_Rifle",
+   "merge": true,
+   "exclude": [
+    "bolt_b",
+    "bullet"
+   ],
+   "offset": [
+    0.25,
+    0,
+    0
+   ],
+   "use": [
+    "weapon:rifle"
+   ]
+  }
+ ],
+ "terrain": [
+  "aerial_grass_rock",
+  "aerial_rocks_02",
+  "forrest_ground_01",
+  "aerial_sand",
+  "snow_field_aerial"
+ ]
+}

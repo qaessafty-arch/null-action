@@ -1,6 +1,32 @@
 # NULL-ACTION — Development Status
 
-_Last updated: 2026-12-15 — v2.5: Stage 7 code audit, security and save fixes, quality-aware view distance, packaging scripts. **v2.3 builds and runs on the owner's PC.** v2.4 and v2.5 are not yet built._
+_Last updated: 2026-12-15 — v2.6: a full world of real 3D (89 CC0 meshes across 4 lands, dense mixed scatter), reproducible asset pipeline. **v2.3 builds and runs on the owner's PC.** v2.4 to v2.6 are not yet built._
+
+## v2.6: every land filled with real 3D
+
+Status: **written, not yet compiled or tested.** The 89 models were built and checked here (they load, sizes measured, foliage cut-outs present). The import into Unreal hasn't been run yet.
+
+- **RealAssets v3 pack:** 89 meshes from 58 Poly Haven CC0 assets, plus 5 terrain photo sets, about 590 MB.
+  - **Whispering Pines:** fir trees 6–15 m, young pines and fir saplings, mossy rocks, stumps, fallen logs, root clusters, ferns, moss, pine roots, dry branches, nettles, bushes.
+  - **Ashen Grassland:** meadow trees, boulders, three grasses, Bermuda grass, dandelions, wildflowers (ursinia, gazania, empodium), weeds, low shrubs, bushes, fallen logs.
+  - **Frostfang Peaks:** firs, rock faces, a mountainside outcrop, cliffs, boulders, alpine grass, moss, stones, stumps and dead trunks.
+  - **Ember Desert:** quiver trees, othonna, desert trees, dead quiver trunks, sandstone boulders, cliffs, stone piles, pebbles, succulents, ice plants, heliophila flowers, fallen quiver leaves, rooibos and didelta bushes.
+  - **Props:** fire pit, military crate, pistol, rifle.
+- **Code:**
+  - Project Settings has four Biome sets (Trees, Rocks, Details, Plants, Bushes plus scale and density) in place of the single tree, rock and grass slots.
+  - Every spot picks its land by the blend weights, so borders mix naturally.
+  - Denser placement: 10 x 10 tree/rock cells per 64 m chunk, and 40 x 40 ground-cover cells (1.6 m apart).
+  - Each mesh gets its own component only when used.
+  - Plants fade out at a distance set by the graphics level; trunk colliders are sized to each tree.
+- **Pipeline in the repository:** `Tools/AssetPack/`.
+  - `manifest.json` is the recipe.
+  - `gltf_pack.py` splits variants, merges parts and clumps, applies alpha maps, bakes scale.
+  - `build_pack.py` downloads and builds the pack, and writes `pack.json` plus the config snippet.
+  - The import scripts read `pack.json`, so collision and foliage fixes follow the pack automatically.
+
+Honest limits:
+- Animals and people are still the procedural stand-ins. Poly Haven has no rigged animals; that needs licensed models.
+- Dense, high-detail foliage relies on Nanite and is GPU-heavy on Ultra. Use the Low/Medium graphics levels on weaker PCs. No measurements yet.
 
 ## v2.5: Stage 7 audit, fixes and release prep
 

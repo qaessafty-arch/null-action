@@ -536,8 +536,107 @@ UInstancedStaticMeshComponent* ANATerrainManager::MakeInstances(UStaticMesh* Sha
 	return Instances;
 }
 
+// ----- Real biome meshes ----------------------------------------------------------------------------
+
+namespace NATerrainKinds
+{
+	enum EKind : uint8 { Tree, Rock, Detail, Plant, Bush, KindCount };
+}
+
+void ANATerrainManager::LoadBiomeAssets()
+{
+	if (bBiomesLoaded)
+	{
+		return;
+	}
+	bBiomesLoaded = true;
+	const UNAAssetSettings* Assets = UNAAssetSettings::Get();
+	// Same order as NATerrain::EBiome: grassland, forest, mountains, desert.
+	const FNABiomeAssets* Sets[4] = { &Assets->Grassland, &Assets->Forest, &Assets->Mountains, &Assets->Desert };
+	for (int32 Biome = 0; Biome < 4; ++Biome)
+	{
+		const FNABiomeAssets& Set = *Sets[Biome];
+		FNALoadedBiome& Loaded = LoadedBiomes[Biome];
+		const TArray<TSoftObjectPtr<UStaticMesh>>* Lists[NATerrainKinds::KindCount] = { &Set.Trees, &Set.Rocks, &Set.Details, &Set.Plants, &Set.Bushes };
+		for (int32 Kind = 0; Kind < NATerrainKinds::KindCount; ++Kind)
+		{
+			for (const TSoftObjectPtr<UStaticMesh>& Path : *Lists[Kind])
+			{
+				if (UStaticMesh* Model = NAAssets::LoadStatic(Path))
+				{
+					Loaded.Meshes[Kind].Add(Model);
+					LoadedBiomeMeshes.AddUnique(Model);
+					bAnyRealBiomeMesh = true;
+				}
+			}
+		}
+		Loaded.TreeScale = FMath::Max(0.05f, Set.TreeScale);
+		Loaded.RockScale = FMath::Max(0.05f, Set.RockScale);
+		Loaded.PlantScale = FMath::Max(0.05f, Set.PlantScale);
+		Loaded.PlantDensity = FMath::Clamp(Set.PlantDensity, 0.f, 3.f);
+	}
+}
+
+UInstancedStaticMeshComponent* ANATerrainManager::RealComponent(FNATerrainChunk& Chunk, UStaticMesh* Mesh, uint8 Kind)
+{
+	using namespace NATerrainKinds;
+	for (int32 Index = 0; Index < Chunk.RealMeshes.Num(); ++Index)
+	{
+		if (Chunk.RealKinds[Index] == Kind && Chunk.RealMeshes[Index] && Chunk.RealMeshes[Index]->GetStaticMesh() == Mesh)
+		{
+			return Chunk.RealMeshes[Index];
+		}
+	}
+	const bool bSolid = Kind == Rock || Kind == Detail;
+	UInstancedStaticMeshComponent* Instances = MakeInstances(Mesh, nullptr, bSolid);
+	Instances->SetMaterial(0, nullptr); // The mesh's own materials.
+	Instances->ComponentTags.Add(Kind == Rock ? TEXT("NA.Rock") : TEXT("NA.Tree"));
+	if (Kind == Plant)
+	{
+		static const int32 PlantCull[4] = { 3500, 5000, 6500, 8500 };
+		Instances->SetCullDistances(0, PlantCull[NATerrainDetail::QualityLevel(true)]);
+		Instances->SetCastShadow(false);
+	}
+	else if (Kind == Bush)
+	{
+		Instances->SetCullDistances(0, 14000);
+	}
+	else if (Kind == Detail)
+	{
+		Instances->SetCullDistances(0, 20000);
+	}
+	Chunk.RealMeshes.Add(Instances);
+	Chunk.RealKinds.Add(Kind);
+	return Instances;
+}
+
+namespace NATerrainDetail
+{
+	/** Picks a biome for one spot, weighted by how much of each biome it is, so borders mix naturally. */
+	int32 PickBiome(const NATerrain::FBiomeWeights& Weights, float Roll)
+	{
+		const float Shares[4] = { Weights.Grassland, Weights.Forest, Weights.Mountains, Weights.Desert };
+		float Sum = 0.f;
+		for (int32 Index = 0; Index < 4; ++Index)
+		{
+			Sum += Shares[Index];
+			if (Roll * 0.9999f < Sum)
+			{
+				return Index;
+			}
+		}
+		return 0;
+	}
+
+	UStaticMesh* PickMesh(const TArray<UStaticMesh*>& Meshes, FRandomStream& Random)
+	{
+		return Meshes.Num() > 0 ? Meshes[Random.RandRange(0, Meshes.Num() - 1)] : nullptr;
+	}
+}
+
 void ANATerrainManager::BuildScatter(FNATerrainChunk& Chunk, const FIntPoint& Key)
 {
+	using namespace NATerrainKinds;
 	const bool bVisuals = GetNetMode() != NM_DedicatedServer;
 	Chunk.Trunks = MakeInstances(CylinderShape, BarkMaterial, true);
 	Chunk.Rocks = MakeInstances(CubeShape, StoneMaterial, true);
@@ -548,42 +647,17 @@ void ANATerrainManager::BuildScatter(FNATerrainChunk& Chunk, const FIntPoint& Ke
 		Chunk.Foliage = MakeInstances(ConeShape, NeedleMaterial, false);
 	}
 
-	// Real meshes from Project Settings -> NULL-ACTION Assets replace the shape trees/rocks when set.
-	const UNAAssetSettings* Assets = UNAAssetSettings::Get();
-	auto LoadAll = [](const TArray<TSoftObjectPtr<UStaticMesh>>& Paths)
-	{
-		TArray<UStaticMesh*> Models;
-		for (const TSoftObjectPtr<UStaticMesh>& Path : Paths) { if (UStaticMesh* Model = NAAssets::LoadStatic(Path)) { Models.Add(Model); } }
-		return Models;
-	};
-	const TArray<UStaticMesh*> TreeModels = LoadAll(Assets->TreeMeshes);
-	const TArray<UStaticMesh*> RockModels = LoadAll(Assets->RockMeshes);
-	const TArray<UStaticMesh*> DetailModels = LoadAll(Assets->ForestDetailMeshes);
-	const TArray<UStaticMesh*> DesertTreeModels = LoadAll(Assets->DesertTreeMeshes);
-	const TArray<UStaticMesh*> DesertRockModels = LoadAll(Assets->DesertRockMeshes);
-	if (TreeModels.Num() > 0)
+	// Real meshes from Project Settings -> NULL-ACTION Assets -> Biomes replace the shape trees/rocks.
+	LoadBiomeAssets();
+	if (bAnyRealBiomeMesh)
 	{
 		// Real trees are visual only; the (hidden) trunk cylinders keep collision and wood gathering,
 		// so you bump into the trunk and not into a box around the whole crown.
 		Chunk.Trunks->SetHiddenInGame(true);
 	}
-	auto RealInstances = [this](TArray<TObjectPtr<UInstancedStaticMeshComponent>>& Group, const TArray<UStaticMesh*>& Models, int32 Pick, const TCHAR* Tag, bool bCollision)
-	{
-		if (Group.Num() != Models.Num())
-		{
-			for (UStaticMesh* Model : Models)
-			{
-				UInstancedStaticMeshComponent* Instances = MakeInstances(Model, nullptr, bCollision);
-				Instances->SetMaterial(0, nullptr); // Use the mesh's own materials.
-				Instances->ComponentTags.Add(Tag);
-				Group.Add(Instances);
-			}
-		}
-		return Group[Pick % Group.Num()].Get();
-	};
 
-	// 8 x 8 cells per chunk; each cell may hold one tree or rock, decided by a hash of its world cell.
-	constexpr int32 Cells = 8;
+	// 10 x 10 cells per chunk (6.4 m); each cell may hold one tree, rock or log, from a hash of its world cell.
+	constexpr int32 Cells = 10;
 	const float CellSize = ChunkSize / Cells;
 	for (int32 CY = 0; CY < Cells; ++CY)
 	{
@@ -602,32 +676,38 @@ void ANATerrainManager::BuildScatter(FNATerrainChunk& Chunk, const FIntPoint& Ke
 				continue; // Nothing in the lake or on cliffs.
 			}
 
-			const NATerrain::FBiomeWeights Biome = NATerrain::BiomeWeightsAt(X, Y);
-			const bool bDesert = Biome.Desert > 0.5f;
+			const NATerrain::FBiomeWeights Weights = NATerrain::BiomeWeightsAt(X, Y);
+			const int32 BiomeIndex = NATerrainDetail::PickBiome(Weights, Random.FRand());
+			const FNALoadedBiome& Biome = LoadedBiomes[BiomeIndex];
+			const bool bDesert = BiomeIndex == static_cast<int32>(NATerrain::EBiome::Desert);
+			const bool bMountains = BiomeIndex == static_cast<int32>(NATerrain::EBiome::Mountains);
+			const float Density = NATerrain::ForestDensityAt(X, Y);
 			const float Roll = Random.FRand();
-			const float TreeChance = bDesert ? 0.07f : NATerrain::ForestDensityAt(X, Y) * 0.9f;
-			const float RockChance = bDesert || Biome.Mountains > 0.5f ? 0.16f : 0.07f;
+			const float TreeChance = bDesert ? 0.08f : Density * 0.9f;
+			const float RockChance = bDesert || bMountains ? 0.16f : 0.07f;
+			const float DetailChance = bDesert || bMountains ? 0.08f : (Density > 0.35f ? 0.12f : 0.03f);
+			const FRotator Facing(0.f, Random.FRandRange(0.f, 360.f), 0.f);
+
 			if (Z < NATerrain::TreeLine() && Roll < TreeChance)
 			{
-				if (bDesert)
+				if (bAnyRealBiomeMesh)
 				{
-					// Ember Desert: lone quiver trees (dead trunks among them).
-					if (DesertTreeModels.Num() > 0)
+					UStaticMesh* Model = NATerrainDetail::PickMesh(Biome.Meshes[Tree], Random);
+					if (!Model)
 					{
-						UInstancedStaticMeshComponent* Trees = RealInstances(Chunk.RealDesertTrees, DesertTreeModels, Random.RandRange(0, 1000), TEXT("NA.Tree"), false);
-						const float Size = Random.FRandRange(0.8f, 1.3f) * Assets->DesertTreeScale;
-						Trees->AddInstance(FTransform(FRotator(0.f, Random.FRandRange(0.f, 360.f), 0.f), FVector(X, Y, Z - 8.f), FVector(Size)), true);
-						Chunk.Trunks->AddInstance(FTransform(FRotator::ZeroRotator, FVector(X, Y, Z + 150.f), FVector(0.4f * Size, 0.4f * Size, 3.f)), true);
+						continue;
 					}
-					continue;
-				}
-				if (TreeModels.Num() > 0)
-				{
-					UInstancedStaticMeshComponent* Trees = RealInstances(Chunk.RealTrees, TreeModels, Random.RandRange(0, 1000), TEXT("NA.Tree"), false);
-					const float Size = Random.FRandRange(0.8f, 1.25f) * Assets->TreeScale;
-					Trees->AddInstance(FTransform(FRotator(Random.FRandRange(-2.f, 2.f), Random.FRandRange(0.f, 360.f), Random.FRandRange(-2.f, 2.f)), FVector(X, Y, Z - 10.f), FVector(Size)), true);
-					// Hidden trunk collider: about 45 cm thick (scaled with the tree), 7 m tall.
-					Chunk.Trunks->AddInstance(FTransform(FRotator::ZeroRotator, FVector(X, Y, Z + 330.f), FVector(0.45f * Size, 0.45f * Size, 7.f)), true);
+					const float Size = Random.FRandRange(0.8f, 1.25f) * Biome.TreeScale;
+					if (bVisuals)
+					{
+						RealComponent(Chunk, Model, Tree)->AddInstance(FTransform(
+							FRotator(Random.FRandRange(-2.f, 2.f), Facing.Yaw, Random.FRandRange(-2.f, 2.f)), FVector(X, Y, Z - 10.f), FVector(Size)), true);
+					}
+					// Hidden trunk collider sized to the tree: thicker and taller for big trees.
+					const float Height = FMath::Min(static_cast<float>(Model->GetBoundingBox().GetSize().Z) * Size, 900.f);
+					const float Thickness = Height > 600.f ? 0.45f : 0.3f;
+					Chunk.Trunks->AddInstance(FTransform(FRotator::ZeroRotator, FVector(X, Y, Z + Height * 0.5f - 20.f),
+						FVector(Thickness * Size, Thickness * Size, Height / 100.f)), true);
 					continue;
 				}
 				// Pine: trunk plus two stacked cones.
@@ -637,33 +717,37 @@ void ANATerrainManager::BuildScatter(FNATerrainChunk& Chunk, const FIntPoint& Ke
 					FVector(0.35f, 0.35f, TreeHeight / 100.f)), true);
 				if (Chunk.Foliage)
 				{
-					Chunk.Foliage->AddInstance(FTransform(FRotator(0.f, Random.FRandRange(0.f, 360.f), 0.f), FVector(X, Y, Z + TreeHeight * 0.55f),
+					Chunk.Foliage->AddInstance(FTransform(Facing, FVector(X, Y, Z + TreeHeight * 0.55f),
 						FVector(Width / 100.f, Width / 100.f, TreeHeight * 0.55f / 100.f)), true);
 					Chunk.Foliage->AddInstance(FTransform(FRotator::ZeroRotator, FVector(X, Y, Z + TreeHeight * 0.85f),
 						FVector(Width * 0.7f / 100.f, Width * 0.7f / 100.f, TreeHeight * 0.4f / 100.f)), true);
 				}
 			}
-			else if (!bDesert && DetailModels.Num() > 0 && Z < NATerrain::TreeLine() && Roll > 0.82f && Roll <= 0.93f && NATerrain::ForestDensityAt(X, Y) > 0.35f)
-			{
-				// Forest floor: an old stump, a fallen trunk or a mossy stone between the trees.
-				UInstancedStaticMeshComponent* Details = RealInstances(Chunk.RealDetails, DetailModels, Random.RandRange(0, 1000), TEXT("NA.Tree"), true);
-				Details->AddInstance(FTransform(FRotator(0.f, Random.FRandRange(0.f, 360.f), 0.f), FVector(X, Y, Z - 8.f), FVector(Random.FRandRange(0.85f, 1.15f))), true);
-			}
 			else if (Roll > 1.f - RockChance)
 			{
-				const TArray<UStaticMesh*>& Models = bDesert && DesertRockModels.Num() > 0 ? DesertRockModels : RockModels;
-				if (Models.Num() > 0)
+				if (UStaticMesh* Model = NATerrainDetail::PickMesh(Biome.Meshes[Rock], Random))
 				{
-					TArray<TObjectPtr<UInstancedStaticMeshComponent>>& Group = bDesert && DesertRockModels.Num() > 0 ? Chunk.RealDesertRocks : Chunk.RealRocks;
-					UInstancedStaticMeshComponent* Rocks = RealInstances(Group, Models, Random.RandRange(0, 1000), TEXT("NA.Rock"), true);
-					const float RockSize = Random.FRandRange(0.7f, 1.6f) * Assets->RockScale;
-					Rocks->AddInstance(FTransform(FRotator(Random.FRandRange(-10.f, 10.f), Random.FRandRange(0.f, 360.f), 0.f), FVector(X, Y, Z - 20.f), FVector(RockSize)), true);
+					const float RockSize = Random.FRandRange(0.7f, 1.5f) * Biome.RockScale;
+					RealComponent(Chunk, Model, Rock)->AddInstance(FTransform(FRotator(Random.FRandRange(-10.f, 10.f), Facing.Yaw, 0.f),
+						FVector(X, Y, Z - 20.f), FVector(RockSize)), true);
+					continue;
+				}
+				if (bAnyRealBiomeMesh)
+				{
 					continue;
 				}
 				// Boulder, half buried.
 				const FVector Size(Random.FRandRange(80.f, 320.f), Random.FRandRange(80.f, 320.f), Random.FRandRange(60.f, 220.f));
-				Chunk.Rocks->AddInstance(FTransform(FRotator(Random.FRandRange(-15.f, 15.f), Random.FRandRange(0.f, 360.f), Random.FRandRange(-15.f, 15.f)),
+				Chunk.Rocks->AddInstance(FTransform(FRotator(Random.FRandRange(-15.f, 15.f), Facing.Yaw, Random.FRandRange(-15.f, 15.f)),
 					FVector(X, Y, Z + Size.Z * 0.25f), Size / 100.f), true);
+			}
+			else if (Roll > 1.f - RockChance - DetailChance)
+			{
+				// Stumps, fallen logs, roots, dead quiver trunks, stone piles.
+				if (UStaticMesh* Model = NATerrainDetail::PickMesh(Biome.Meshes[Detail], Random))
+				{
+					RealComponent(Chunk, Model, Detail)->AddInstance(FTransform(Facing, FVector(X, Y, Z - 8.f), FVector(Random.FRandRange(0.85f, 1.15f))), true);
+				}
 			}
 		}
 	}
@@ -671,33 +755,31 @@ void ANATerrainManager::BuildScatter(FNATerrainChunk& Chunk, const FIntPoint& Ke
 
 void ANATerrainManager::BuildGroundCover(FNATerrainChunk& Chunk, const FIntPoint& Key)
 {
+	using namespace NATerrainKinds;
 	if (GetNetMode() == NM_DedicatedServer || !ConeShape || !SphereShape)
 	{
 		return; // Purely visual.
 	}
-	const UNAAssetSettings* Assets = UNAAssetSettings::Get();
-	UStaticMesh* RealGrass = NAAssets::LoadStatic(Assets->GrassMesh);
-	UStaticMesh* RealBush = NAAssets::LoadStatic(Assets->BushMesh);
-	UStaticMesh* RealDesertBush = NAAssets::LoadStatic(Assets->DesertBushMesh);
-	Chunk.Grass = MakeInstances(RealGrass ? RealGrass : ConeShape.Get(), RealGrass ? nullptr : GrassMaterial.Get(), false);
-	Chunk.Bushes = MakeInstances(RealBush ? RealBush : SphereShape.Get(), RealBush ? nullptr : BushMaterial.Get(), false);
-	Chunk.Grass->SetCullDistances(0, 6500);
-	Chunk.Grass->SetCastShadow(false);
-	Chunk.Bushes->SetCullDistances(0, 12000);
-	if (RealDesertBush)
+	LoadBiomeAssets();
+
+	// Lower foliage quality plants fewer clumps (they also fade out sooner, see RealComponent).
+	static const float FoliageDensity[4] = { 0.35f, 0.6f, 0.85f, 1.f };
+	const float QualityDensity = FoliageDensity[NATerrainDetail::QualityLevel(true)];
+	if (!bAnyRealBiomeMesh)
 	{
-		Chunk.DesertBushes = MakeInstances(RealDesertBush, nullptr, false);
-		Chunk.DesertBushes->SetCullDistances(0, 12000);
+		Chunk.Grass = MakeInstances(ConeShape.Get(), GrassMaterial.Get(), false);
+		Chunk.Bushes = MakeInstances(SphereShape.Get(), BushMaterial.Get(), false);
+		Chunk.Grass->SetCullDistances(0, 6500);
+		Chunk.Grass->SetCastShadow(false);
+		Chunk.Bushes->SetCullDistances(0, 12000);
 	}
 
-	// Grass grows in patches (noise): thick and tall in some places, short and sparse in others.
-	// Lower foliage quality plants fewer clumps and fades them out sooner.
-	static const float FoliageDensity[4] = { 0.35f, 0.6f, 0.85f, 1.f };
-	static const int32 GrassCull[4] = { 3500, 5000, 6500, 8500 };
-	const int32 Foliage = NATerrainDetail::QualityLevel(true);
-	Chunk.Grass->SetCullDistances(0, GrassCull[Foliage]);
-	constexpr int32 Cells = 32;
+	// 40 x 40 cells (1.6 m). Plants grow in patches (noise): lush meadows, darker forest floor,
+	// sparse alpine tufts, and bare sand with the odd succulent in the desert.
+	constexpr int32 Cells = 40;
 	const float CellSize = ChunkSize / Cells;
+	static const float BiomePlantChance[4] = { 0.8f, 0.6f, 0.4f, 0.14f };
+	static const float BiomeBushChance[4] = { 0.025f, 0.05f, 0.03f, 0.05f };
 	FRandomStream Random(static_cast<int32>(HashCombine(GetTypeHash(Key.X * 31 + 7), GetTypeHash(Key.Y * 977 + 3))));
 	for (int32 CY = 0; CY < Cells; ++CY)
 	{
@@ -705,6 +787,9 @@ void ANATerrainManager::BuildGroundCover(FNATerrainChunk& Chunk, const FIntPoint
 		{
 			const float X = Key.X * ChunkSize + (CX + Random.FRandRange(0.f, 1.f)) * CellSize;
 			const float Y = Key.Y * ChunkSize + (CY + Random.FRandRange(0.f, 1.f)) * CellSize;
+			const float Roll = Random.FRand();
+			const float BushRoll = Random.FRand();
+			const float BiomeRoll = Random.FRand();
 			const float Z = NATerrain::HeightAt(X, Y);
 			const FVector Normal = NATerrain::NormalAt(X, Y);
 			// Keep clear of the arena floor, the cabin pad, the crater ash, water, cliffs and snow.
@@ -715,48 +800,44 @@ void ANATerrainManager::BuildGroundCover(FNATerrainChunk& Chunk, const FIntPoint
 			{
 				continue;
 			}
-			const NATerrain::FBiomeWeights Biome = NATerrain::BiomeWeightsAt(X, Y);
-			if (Biome.Desert > 0.5f)
+			const int32 BiomeIndex = NATerrainDetail::PickBiome(NATerrain::BiomeWeightsAt(X, Y), BiomeRoll);
+			const FNALoadedBiome& Biome = LoadedBiomes[BiomeIndex];
+			const float Patch = NATerrainDetail::Noise(X, Y, 2500.f, FVector2D(3.1f, -9.7f)); // -1..1
+			const float PlantChance = BiomePlantChance[BiomeIndex] * (0.75f + Patch * 0.35f) * Biome.PlantDensity * QualityDensity;
+			const FRotator Facing(0.f, Random.FRandRange(0.f, 360.f), 0.f);
+
+			if (!bAnyRealBiomeMesh)
 			{
-				// Desert: bare sand with the odd dry bush.
-				if (Random.FRand() < 0.04f)
+				// Stand-in: thin cones for grass, squashed spheres for bushes.
+				if (Roll < PlantChance)
 				{
-					const float Size = Random.FRandRange(0.8f, 1.6f) * Assets->BushScale * 1.6f;
-					UInstancedStaticMeshComponent* Target = Chunk.DesertBushes ? Chunk.DesertBushes.Get() : Chunk.Bushes.Get();
-					Target->AddInstance(FTransform(FRotator(0.f, Random.FRandRange(0.f, 360.f), 0.f), FVector(X, Y, Z), FVector(Chunk.DesertBushes ? Size : Size * 0.5f)), true);
+					const float Height = Random.FRandRange(25.f, 55.f) * (Patch > 0.f ? 1.f : 0.6f);
+					const FRotator Tilt(Random.FRandRange(-12.f, 12.f), Facing.Yaw, Random.FRandRange(-12.f, 12.f));
+					Chunk.Grass->AddInstance(FTransform(Tilt, FVector(X, Y, Z + Height * 0.45f), FVector(0.07f, 0.07f, Height / 100.f)), true);
+				}
+				if (BushRoll < BiomeBushChance[BiomeIndex] * 0.6f)
+				{
+					const float Size = Random.FRandRange(70.f, 160.f);
+					Chunk.Bushes->AddInstance(FTransform(Facing, FVector(X, Y, Z + Size * 0.3f),
+						FVector(Size, Size * Random.FRandRange(0.8f, 1.2f), Size * 0.7f) / 100.f), true);
 				}
 				continue;
-			}
-			const float Patch = NATerrainDetail::Noise(X, Y, 2500.f, FVector2D(3.1f, -9.7f)); // -1..1
-			// Meadows are lush; the high peaks and the dark forest floor have less grass.
-			const float GrassChance = (0.55f + Patch * 0.35f) * (1.f - Biome.Mountains * 0.5f) * (1.f - Biome.Forest * 0.3f);
-			if (Random.FRand() > GrassChance * FoliageDensity[Foliage])
-			{
-				continue;
-			}
-			const float Height = Random.FRandRange(25.f, 55.f) * (Patch > 0.f ? 1.f : 0.6f);
-			const FRotator Tilt(Random.FRandRange(-12.f, 12.f), Random.FRandRange(0.f, 360.f), Random.FRandRange(-12.f, 12.f));
-			if (RealGrass)
-			{
-				Chunk.Grass->AddInstance(FTransform(FRotator(0.f, Tilt.Yaw, 0.f), FVector(X, Y, Z), FVector(Assets->GrassScale * Random.FRandRange(0.7f, 1.2f))), true);
-			}
-			else
-			{
-				Chunk.Grass->AddInstance(FTransform(Tilt, FVector(X, Y, Z + Height * 0.45f), FVector(0.07f, 0.07f, Height / 100.f)), true);
 			}
 
-			// Occasional low bush, more of them near the forest edge.
-			if (Random.FRand() < 0.025f + NATerrain::ForestDensityAt(X, Y) * 0.05f)
+			if (Roll < PlantChance)
 			{
-				const float Size = Random.FRandRange(70.f, 160.f);
-				if (RealBush)
+				if (UStaticMesh* Model = NATerrainDetail::PickMesh(Biome.Meshes[Plant], Random))
 				{
-					Chunk.Bushes->AddInstance(FTransform(FRotator(0.f, Random.FRandRange(0.f, 360.f), 0.f), FVector(X, Y, Z), FVector(Size / 100.f * Assets->BushScale)), true);
+					const float Size = Random.FRandRange(0.75f, 1.25f) * Biome.PlantScale;
+					RealComponent(Chunk, Model, Plant)->AddInstance(FTransform(Facing, FVector(X, Y, Z - 3.f), FVector(Size)), true);
 				}
-				else
+			}
+			if (BushRoll < BiomeBushChance[BiomeIndex] * (0.5f + NATerrain::ForestDensityAt(X, Y)) * QualityDensity)
+			{
+				if (UStaticMesh* Model = NATerrainDetail::PickMesh(Biome.Meshes[Bush], Random))
 				{
-					Chunk.Bushes->AddInstance(FTransform(FRotator(0.f, Random.FRandRange(0.f, 360.f), 0.f), FVector(X, Y, Z + Size * 0.3f),
-						FVector(Size, Size * Random.FRandRange(0.8f, 1.2f), Size * 0.7f) / 100.f), true);
+					const float Size = Random.FRandRange(0.8f, 1.3f) * Biome.PlantScale;
+					RealComponent(Chunk, Model, Bush)->AddInstance(FTransform(Facing, FVector(X, Y, Z - 5.f), FVector(Size)), true);
 				}
 			}
 		}
@@ -791,11 +872,6 @@ void ANATerrainManager::DestroyChunk(FNATerrainChunk& Chunk)
 	if (Chunk.Rocks)   { Chunk.Rocks->DestroyComponent(); }
 	if (Chunk.Grass)   { Chunk.Grass->DestroyComponent(); }
 	if (Chunk.Bushes)  { Chunk.Bushes->DestroyComponent(); }
-	for (UInstancedStaticMeshComponent* Instances : Chunk.RealTrees) { if (Instances) { Instances->DestroyComponent(); } }
-	for (UInstancedStaticMeshComponent* Instances : Chunk.RealRocks) { if (Instances) { Instances->DestroyComponent(); } }
-	for (UInstancedStaticMeshComponent* Instances : Chunk.RealDetails) { if (Instances) { Instances->DestroyComponent(); } }
-	for (UInstancedStaticMeshComponent* Instances : Chunk.RealDesertTrees) { if (Instances) { Instances->DestroyComponent(); } }
-	for (UInstancedStaticMeshComponent* Instances : Chunk.RealDesertRocks) { if (Instances) { Instances->DestroyComponent(); } }
-	if (Chunk.DesertBushes) { Chunk.DesertBushes->DestroyComponent(); }
+	for (UInstancedStaticMeshComponent* Instances : Chunk.RealMeshes) { if (Instances) { Instances->DestroyComponent(); } }
 	Chunk = FNATerrainChunk();
 }

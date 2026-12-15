@@ -25,14 +25,30 @@ ROOT = "/Game/NullAction/Real"
 PACK = os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "RealAssets")
 
 # Collision per model: None = no collision (the game handles it), else a simple shape.
-NDOP = "NDOP26"
-COLLISION = {
-    "SM_Boulder_01": NDOP, "SM_Boulder_02": NDOP, "SM_Boulder_03": NDOP,
-    "SM_MossRock_A": NDOP, "SM_MossRock_B": NDOP, "SM_MossRock_C": NDOP,
-    "SM_Stump": NDOP, "SM_DeadTrunk": NDOP, "SM_FirePit": NDOP, "SM_Crate": "BOX",
-    "SM_DesertBoulder_A": NDOP, "SM_DesertBoulder_B": NDOP,
-}
-NO_NANITE = {"SM_Pistol", "SM_Rifle"}  # Small held items: regular meshes are fine.
+
+
+def load_pack():
+    """RealAssets/pack.json (written by Tools/AssetPack/build_pack.py) says what each mesh is for."""
+    import json
+    path = os.path.join(PACK, "pack.json")
+    if not os.path.isfile(path):
+        return {}
+    return {entry["mesh"]: entry["use"] for entry in json.load(open(path))["meshes"]}
+
+
+def collision_for(name, uses):
+    """Simple collision: rocks and logs get a 26-sided hull, the crate a box; plants and trees none
+    (the game adds a hidden trunk collider for trees)."""
+    roles = {use.split(":")[1] for use in uses}
+    if "crate" in roles:
+        return "BOX"
+    if roles & {"rocks", "details", "campfire"}:
+        return "NDOP26"
+    return None
+
+
+def wants_nanite(uses):
+    return not any(use.startswith("weapon:") for use in uses)  # Small held items: regular meshes are fine.
 
 assets = unreal.EditorAssetLibrary
 tools = unreal.AssetToolsHelpers.get_asset_tools()
@@ -70,7 +86,11 @@ def static_meshes_in(folder):
     return found
 
 
+PACK_USES = {}
+
+
 def import_models():
+    PACK_USES.update(load_pack())
     model_dir = os.path.join(PACK, "Models")
     if not os.path.isdir(model_dir):
         unreal.log_error("[NULL-ACTION import] Missing folder: " + model_dir + "  (extract the RealAssets pack next to the .uproject)")
@@ -97,11 +117,12 @@ def import_models():
                     assets.delete_asset(target)
                 assets.rename_asset(source, target)
             mesh = assets.load_asset(target)
-            if name not in NO_NANITE:
+            uses = PACK_USES.get(name, [])
+            if wants_nanite(uses):
                 settings = mesh.get_editor_property("nanite_settings")
                 settings.set_editor_property("enabled", True)
                 mesh.set_editor_property("nanite_settings", settings)
-            shape = COLLISION.get(name)
+            shape = collision_for(name, uses)
             mesh_subsystem.remove_collisions(mesh)
             if shape:
                 mesh_subsystem.add_simple_collisions(mesh, getattr(unreal.ScriptCollisionShapeType, shape))
@@ -262,7 +283,7 @@ def main():
         models, " and the terrain material" if terrain else " (terrain material FAILED - see Output Log)")
     try:  # Keep needles and grass blades from vanishing at a distance (see FixFoliage.py).
         import importlib.util, os as _os
-        spec = importlib.util.spec_from_file_location("na_fix_foliage", _os.path.join(_os.path.dirname(__file__), "FixFoliage.py"))
+        spec = importlib.util.spec_from_file_location("na_fix_foliage", _os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "Scripts", "FixFoliage.py"))
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
         module.fix_foliage()
