@@ -178,13 +178,19 @@ private:
 	void BroadcastSystemMessage(const FString& Text) const;
 	void LoadPlayerRecord(ANAPlayerController* Player);
 	void SavePlayerRecord(AController* Player) const;
+	/** Puts a saved backpack back once the player's body exists (retries briefly while it spawns). */
+	void RestoreSavedItems(TWeakObjectPtr<ANAPlayerController> Player, TArray<FNAItemStack> Items, int32 TriesLeft);
+	/** Every 2 minutes: save every player's record, so a crash or power cut loses little. */
+	void AutosaveAll();
+	FTimerHandle AutosaveTimer;
 	static FString RecordSlotName(const FString& StableId);
 	static FString DisplayNameOf(const AActor* Actor, const AController* Controller);
 
 	TMap<FString, ENAPlayerRole> RolesById;
 	TSet<FString> BannedIds;
 	TMap<TWeakObjectPtr<APlayerController>, TArray<float>> ChatTimes;
-	TMap<TWeakObjectPtr<APlayerController>, float> JoinTimes;
+	/** When each player's unsaved play time started (reset at every save, so autosaves don't double-count). */
+	mutable TMap<TWeakObjectPtr<APlayerController>, float> JoinTimes;
 	FVector CreatureDenLocation = FVector::ZeroVector;
 
 	struct FEnemyPost

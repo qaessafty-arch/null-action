@@ -29,6 +29,7 @@
 #include "World/NAWorldEnvironment.h"
 #include "Inventory/NAInventoryComponent.h"
 #include "Inventory/NAItems.h"
+#include "TimerManager.h"
 
 namespace NAOnline
 {
@@ -250,8 +251,58 @@ void ANAGameMode::LoadPlayerRecord(ANAPlayerController* Player)
 		{
 			State->SetProgress(Record->Level, Record->XP, Record->SkillPoints, Record->SkillRanks);
 		}
+		if (Record->Version >= 3)
+		{
+			if (Record->Archetype <= static_cast<uint8>(ENAArchetype::Engineer))
+			{
+				State->SetArchetype(static_cast<ENAArchetype>(Record->Archetype));
+			}
+			if (Record->bSavedItems)
+			{
+				RestoreSavedItems(Player, Record->Items, 10);
+			}
+		}
 		SystemMessage(Player, FString::Printf(TEXT("Welcome back. Lifetime: %d kills, %d deaths, %.0f minutes played."),
 			Record->Kills, Record->Deaths, Record->PlaySeconds / 60.f));
+	}
+}
+
+void ANAGameMode::RestoreSavedItems(TWeakObjectPtr<ANAPlayerController> Player, TArray<FNAItemStack> Items, int32 TriesLeft)
+{
+	ANAPlayerCharacter* Body = Player.IsValid() ? Cast<ANAPlayerCharacter>(Player->GetPawn()) : nullptr;
+	UNAInventoryComponent* Backpack = Body ? Body->GetInventoryComponent() : nullptr;
+	if (!Backpack)
+	{
+		if (Player.IsValid() && TriesLeft > 0)
+		{
+			FTimerHandle Retry;
+			GetWorldTimerManager().SetTimer(Retry, FTimerDelegate::CreateUObject(this, &ANAGameMode::RestoreSavedItems, Player, Items, TriesLeft - 1), 1.f, false);
+		}
+		return;
+	}
+	// The saved backpack replaces the fresh starting one. Only known items, sane counts.
+	const TArray<FNAItemStack> Fresh = Backpack->GetItems();
+	for (const FNAItemStack& Stack : Fresh)
+	{
+		Backpack->RemoveItem(Stack.ItemId, Stack.Count);
+	}
+	for (const FNAItemStack& Stack : Items)
+	{
+		if (Stack.Count > 0 && NAItems::Find(Stack.ItemId))
+		{
+			Backpack->AddItem(Stack.ItemId, FMath::Min(Stack.Count, 9999), false);
+		}
+	}
+}
+
+void ANAGameMode::AutosaveAll()
+{
+	for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+	{
+		if (APlayerController* Each = It->Get())
+		{
+			SavePlayerRecord(Each);
+		}
 	}
 }
 
@@ -275,14 +326,21 @@ void ANAGameMode::SavePlayerRecord(AController* Player) const
 	Record->LastKnownName = State->GetPlayerName();
 	Record->Kills = State->GetKills();
 	Record->Deaths = State->GetDeaths();
-	Record->Version = 2;
+	Record->Version = 3;
+	Record->Archetype = static_cast<uint8>(State->GetArchetype());
+	const ANAPlayerCharacter* Body = Cast<ANAPlayerCharacter>(AsPlayer->GetPawn());
+	const UNAInventoryComponent* Backpack = Body && !Body->IsDead() ? Body->GetInventoryComponent() : nullptr;
+	Record->bSavedItems = Backpack != nullptr;
+	Record->Items = Backpack ? Backpack->GetItems() : TArray<FNAItemStack>();
 	Record->Level = State->GetPlayerLevel();
 	Record->XP = State->GetXP();
 	Record->SkillPoints = State->GetSkillPoints();
 	Record->SkillRanks = State->GetSkillRanks();
-	if (const float* Joined = JoinTimes.Find(AsPlayer))
+	if (float* Joined = JoinTimes.Find(AsPlayer))
 	{
-		Record->PlaySeconds += GetWorld()->GetTimeSeconds() - *Joined;
+		const float Now = GetWorld()->GetTimeSeconds();
+		Record->PlaySeconds += Now - *Joined;
+		*Joined = Now; // Counted; the next save adds only the time after this one.
 	}
 	Record->LastSeen = FDateTime::UtcNow();
 	UGameplayStatics::SaveGameToSlot(Record, Slot, 0);
@@ -482,7 +540,12 @@ void ANAGameMode::HandleAdminCommand(ANAPlayerController* Caller, ENAAdminComman
 		break;
 
 	case ENAAdminCommand::Bring:
-		if (Body && TargetPlayer && TargetPlayer->GetPawn())
+		if (TargetPlayer && TargetPlayer != Caller && TargetPlayer->GetPlayerState<ANAPlayerState>() &&
+			TargetPlayer->GetPlayerState<ANAPlayerState>()->HasRole(CallerState->GetRole()) && CallerState->GetRole() != ENAPlayerRole::Owner)
+		{
+			SystemMessage(Caller, TEXT("You can't move someone with your own role or higher."));
+		}
+		else if (Body && TargetPlayer && TargetPlayer->GetPawn())
 		{
 			TargetPlayer->GetPawn()->TeleportTo(Body->GetActorLocation() + Body->GetActorForwardVector() * 200.f + FVector(0.f, 0.f, 50.f), Body->GetActorRotation());
 		}
@@ -558,9 +621,16 @@ void ANAGameMode::HandleAdminCommand(ANAPlayerController* Caller, ENAAdminComman
 				Wolf->FinishSpawning(SpawnTransform);
 			}
 		}
-		else if (Arg1.Equals(TEXT("deer"), ESearchCase::IgnoreCase))
+		else if (Arg1.Equals(TEXT("deer"), ESearchCase::IgnoreCase) || Arg1.Equals(TEXT("goat"), ESearchCase::IgnoreCase) || Arg1.Equals(TEXT("oryx"), ESearchCase::IgnoreCase))
 		{
-			GetWorld()->SpawnActor<ANADeer>(ANADeer::StaticClass(), SpawnTransform, Params);
+			UClass* Species = Arg1.Equals(TEXT("goat"), ESearchCase::IgnoreCase) ? ANAMountainGoat::StaticClass()
+				: Arg1.Equals(TEXT("oryx"), ESearchCase::IgnoreCase) ? ANAOryx::StaticClass() : ANADeer::StaticClass();
+			if (ANADeer* Grazer = GetWorld()->SpawnActorDeferred<ANADeer>(Species, SpawnTransform,
+				nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn))
+			{
+				Grazer->SetHerdCenter(Where); // Grazes around where it was spawned, not the world origin.
+				Grazer->FinishSpawning(SpawnTransform);
+			}
 		}
 		else if (Arg1.Equals(TEXT("glider"), ESearchCase::IgnoreCase))
 		{
@@ -577,14 +647,6 @@ void ANAGameMode::HandleAdminCommand(ANAPlayerController* Caller, ENAAdminComman
 				Animal->SetDenLocation(Where);
 				Animal->FinishSpawning(SpawnTransform);
 			}
-		}
-		else if (Arg1.Equals(TEXT("goat"), ESearchCase::IgnoreCase))
-		{
-			GetWorld()->SpawnActor<ANAMountainGoat>(ANAMountainGoat::StaticClass(), SpawnTransform, Params);
-		}
-		else if (Arg1.Equals(TEXT("oryx"), ESearchCase::IgnoreCase))
-		{
-			GetWorld()->SpawnActor<ANAOryx>(ANAOryx::StaticClass(), SpawnTransform, Params);
 		}
 		else
 		{

@@ -1,6 +1,25 @@
 # NULL-ACTION — Development Status
 
-_Last updated: 2026-11-21 — v2.4: big 4-region map, region wildlife, foliage fix, desert/snow assets. **v2.3 builds and runs on the owner's PC (confirmed, real assets imported).** v2.4 not yet built._
+_Last updated: 2026-12-15 — v2.5: Stage 7 code audit, security and save fixes, quality-aware view distance, packaging scripts. **v2.3 builds and runs on the owner's PC.** v2.4 and v2.5 are not yet built._
+
+## v2.5: Stage 7 audit, fixes and release prep
+
+Status: **written, not yet compiled or tested.**
+
+- **Audit:** [Docs/AUDIT_REPORT.md](Docs/AUDIT_REPORT.md) covers every client→server call, admin permissions, saving and secrets. It is a code review only; no measurements were made up.
+- **Bug tracker:** [Docs/BUG_TRACKER.md](Docs/BUG_TRACKER.md), BUG-001 to BUG-015, with severity, cause, fix and status.
+- **Fixes:**
+  - Admins can't move higher-ranked players.
+  - Admin-spawned grazers stay where they were spawned.
+  - Saves now keep class and backpack (only from a living body, so no item duplication), with an autosave every 2 minutes.
+  - Play time is no longer double-counted.
+- **Graphics presets:** Low / Medium / High / **Ultra** now also set terrain view distance and grass density.
+- **Packaging:**
+  - Cook settings include the runtime-loaded content (`/Game/NullAction`, `/Game/Characters`).
+  - `Scripts/PackageWindows.bat` builds a Development playtest package.
+  - `Scripts/PackageShipping.bat` builds the final release package.
+- **Owner steps:** [Docs/RELEASE_CHECKLIST.md](Docs/RELEASE_CHECKLIST.md) covers the full play loop, performance measuring, multiplayer and network-lag tests, and packaging.
+- Project version: 2.5.0.
 
 ## v2.4: big map with 4 regions, region wildlife, foliage fix
 

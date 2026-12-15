@@ -26,7 +26,7 @@ namespace
 		case 0:  return TEXT("Low");
 		case 1:  return TEXT("Medium");
 		case 2:  return TEXT("High");
-		case 3:  return TEXT("Epic");
+		case 3:  return TEXT("Ultra");
 		default: return TEXT("Custom");
 		}
 	}
@@ -167,7 +167,7 @@ void ANAHUD::DrawMenu(ANAPlayerController* PC, float ScreenW, float ScreenH)
 			DrawText(State->GetPlayerName(), MenuText, ScreenW - 345.f, ScreenH - 110.f, nullptr, 1.1f);
 			DrawText(FString::Printf(TEXT("Level %d   |   Ash %d/%d   |   %d kills"), State->GetPlayerLevel(), State->GetAshCharges(),
 				ANAPlayerState::MaxAshCharges, State->GetKills()), MenuEmber, ScreenW - 345.f, ScreenH - 84.f, nullptr, 0.9f);
-			DrawText(TEXT("dev build 2.4"), MenuDim, ScreenW - 345.f, ScreenH - 62.f, nullptr, 0.8f);
+			DrawText(TEXT("dev build 2.5"), MenuDim, ScreenW - 345.f, ScreenH - 62.f, nullptr, 0.8f);
 		}
 		break;
 	}

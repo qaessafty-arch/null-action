@@ -8,6 +8,7 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/Pawn.h"
+#include "GameFramework/GameUserSettings.h"
 #include "GameFramework/PlayerController.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
@@ -20,6 +21,17 @@
 
 namespace NATerrainDetail
 {
+	/** The player's graphics level for a setting (0 Low, 1 Medium, 2 High, 3 Ultra; 4 Cinematic counts as Ultra). */
+	int32 QualityLevel(bool bFoliage)
+	{
+		const UGameUserSettings* Settings = UGameUserSettings::GetGameUserSettings();
+		if (!Settings)
+		{
+			return 2;
+		}
+		return FMath::Clamp(bFoliage ? Settings->GetFoliageQuality() : Settings->GetViewDistanceQuality(), 0, 3);
+	}
+
 	float SmoothStep(float Edge0, float Edge1, float X)
 	{
 		const float T = FMath::Clamp((X - Edge0) / (Edge1 - Edge0), 0.f, 1.f);
@@ -277,7 +289,9 @@ void ANATerrainManager::GatherViewpoints(TArray<TPair<FVector, int32>>& OutViewp
 		const APlayerController* PC = World->GetFirstPlayerController();
 		if (PC && PC->PlayerCameraManager)
 		{
-			OutViewpoints.Add(TPair<FVector, int32>(PC->PlayerCameraManager->GetCameraLocation(), ViewRadiusChunks));
+			// Low / Medium / High / Ultra view distance: about 250 / 320 / 380 / 450 m of terrain.
+			const int32 Radius = FMath::Clamp(ViewRadiusChunks - 2 + NATerrainDetail::QualityLevel(false), 3, ViewRadiusChunks + 1);
+			OutViewpoints.Add(TPair<FVector, int32>(PC->PlayerCameraManager->GetCameraLocation(), Radius));
 		}
 	}
 }
@@ -677,6 +691,11 @@ void ANATerrainManager::BuildGroundCover(FNATerrainChunk& Chunk, const FIntPoint
 	}
 
 	// Grass grows in patches (noise): thick and tall in some places, short and sparse in others.
+	// Lower foliage quality plants fewer clumps and fades them out sooner.
+	static const float FoliageDensity[4] = { 0.35f, 0.6f, 0.85f, 1.f };
+	static const int32 GrassCull[4] = { 3500, 5000, 6500, 8500 };
+	const int32 Foliage = NATerrainDetail::QualityLevel(true);
+	Chunk.Grass->SetCullDistances(0, GrassCull[Foliage]);
 	constexpr int32 Cells = 32;
 	const float CellSize = ChunkSize / Cells;
 	FRandomStream Random(static_cast<int32>(HashCombine(GetTypeHash(Key.X * 31 + 7), GetTypeHash(Key.Y * 977 + 3))));
@@ -711,7 +730,7 @@ void ANATerrainManager::BuildGroundCover(FNATerrainChunk& Chunk, const FIntPoint
 			const float Patch = NATerrainDetail::Noise(X, Y, 2500.f, FVector2D(3.1f, -9.7f)); // -1..1
 			// Meadows are lush; the high peaks and the dark forest floor have less grass.
 			const float GrassChance = (0.55f + Patch * 0.35f) * (1.f - Biome.Mountains * 0.5f) * (1.f - Biome.Forest * 0.3f);
-			if (Random.FRand() > GrassChance)
+			if (Random.FRand() > GrassChance * FoliageDensity[Foliage])
 			{
 				continue;
 			}

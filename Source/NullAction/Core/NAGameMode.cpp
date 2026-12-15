@@ -368,6 +368,7 @@ void ANAGameMode::SpawnArenaContent()
 	ScheduleNextWorldEvent(240.f); // First world event a few minutes in.
 	SpawnShipwreck();
 	StartWildlife(); // Biome animals around players: bears and goats, hyenas and oryx, boars, wolves and deer.
+	GetWorldTimerManager().SetTimer(AutosaveTimer, this, &ANAGameMode::AutosaveAll, 120.f, true);
 }
 
 void ANAGameMode::SpawnBoss()

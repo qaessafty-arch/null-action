@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/SaveGame.h"
+#include "Inventory/NAInventoryComponent.h"
 #include "NAPlayerRecord.generated.h"
 
 /**
@@ -14,7 +15,7 @@ class NULLACTION_API UNAPlayerRecord : public USaveGame
 	GENERATED_BODY()
 
 public:
-	UPROPERTY() int32 Version = 2;
+	UPROPERTY() int32 Version = 3;
 	UPROPERTY() FString LastKnownName;
 	UPROPERTY() int32 Kills = 0;
 	UPROPERTY() int32 Deaths = 0;
@@ -26,4 +27,9 @@ public:
 	UPROPERTY() int32 XP = 0;
 	UPROPERTY() int32 SkillPoints = 0;
 	UPROPERTY() TArray<int32> SkillRanks;
+	// Version 3: class and backpack. Items are only saved from a living body, so dying (items drop
+	// in the world) and then logging out can't duplicate them.
+	UPROPERTY() uint8 Archetype = 0;
+	UPROPERTY() bool bSavedItems = false;
+	UPROPERTY() TArray<FNAItemStack> Items;
 };
