@@ -14,7 +14,7 @@ What it does:
      so it matches the paths already filled in Config/DefaultGame.ini.
   2. Turns on Nanite (needed for the high-detail trees and rocks) and adds simple collision
      to rocks, stumps, trunks, the crate and the fire pit.
-  3. Imports the terrain photos and builds M_NA_Terrain (grass / rock / snow blend with
+  3. Imports the terrain photos and builds M_NA_Terrain (grass / forest / rock blend with
      slope-based cliffs), the material the generated world uses.
 Running it again re-imports and overwrites, so it is safe to repeat.
 """
@@ -209,9 +209,10 @@ def build_terrain_material():
     run_import([os.path.join(tex_dir, f) for f in sorted(os.listdir(tex_dir)) if f.lower().endswith((".jpg", ".png"))], folder)
 
     layers = {}
-    for key, stem in [("grass", "aerial_grass_rock"), ("rock", "aerial_rocks_02"), ("forest", "forrest_ground_01"),
-                      ("sand", "aerial_sand"), ("snow", "snow_field_aerial")]:
-        color_stem = stem + ("_col_2k" if key == "snow" else "_diff_2k")
+    # Three ground layers only: the engine allows 16 texture samplers per material, and five
+    # layers (15 textures) plus the macro sample went over that limit and broke the material.
+    for key, stem in [("grass", "aerial_grass_rock"), ("rock", "aerial_rocks_02"), ("forest", "forrest_ground_01")]:
+        color_stem = stem + "_diff_2k"
         layers[key] = (texture(folder, color_stem, "color"), texture(folder, stem + "_nor_dx_2k", "normal"), texture(folder, stem + "_rough_2k", "mask"))
     if not all(all(layer) for layer in layers.values()):
         missing = [key for key, layer in layers.items() if not all(layer)]
@@ -250,10 +251,10 @@ def build_terrain_material():
     # UVs from the generated ground are world / 4 m. Each layer gets its own tiling; a large-scale
     # copy of the grass breaks up visible repetition.
     coords = node(unreal.MaterialExpressionTextureCoordinate, -2200, 0)
-    tiling = {"grass": 1.5, "rock": 0.75, "forest": 2.0, "sand": 0.6, "snow": 0.8}
+    tiling = {"grass": 1.5, "rock": 0.75, "forest": 2.0}
     samples = {}
     y = -1400
-    for key in ["grass", "forest", "sand", "rock", "snow"]:
+    for key in ["grass", "forest", "rock"]:
         uv = node(unreal.MaterialExpressionMultiply, -1900, y, const_b=tiling[key])
         link(coords, "", uv, "A")
         col, nor, rgh = layers[key]
@@ -266,9 +267,7 @@ def build_terrain_material():
     def param(name, x, y):
         return node(unreal.MaterialExpressionScalarParameter, x, y, parameter_name=name, default_value=0.0)
     forest_amount = param("ForestAmount", -1300, y + 300)
-    sand_amount = param("SandAmount", -1300, y + 400)
     rock_amount = param("RockAmount", -1300, y + 500)
-    snow_amount = param("SnowAmount", -1300, y + 600)
     tint = node(unreal.MaterialExpressionVectorParameter, -200, -1600, parameter_name="Tint", default_value=unreal.LinearColor(1, 1, 1, 1))
 
     # Steep ground shows rock whatever the surface type: (0.9 - normal.z) * 8, clamped.
@@ -287,8 +286,8 @@ def build_terrain_material():
     link(rock_amount, "", rock_mask, "A")
     link(slope, "", rock_mask, "B")
 
-    # Stack the layers: grass -> forest floor -> sand -> rock -> snow, for colour, normal and roughness.
-    order = [("forest", forest_amount), ("sand", sand_amount), ("rock", rock_mask), ("snow", snow_amount)]
+    # Stack the layers: grass -> forest floor -> rock, for colour, normal and roughness.
+    order = [("forest", forest_amount), ("rock", rock_mask)]
     outs = ["RGB", "RGB", "R"]
     results = []
     for channel in range(3):
