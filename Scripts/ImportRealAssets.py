@@ -97,11 +97,11 @@ def import_models():
         return 0
     count = 0
     files = sorted(f for f in os.listdir(model_dir) if f.lower().endswith(".glb"))
+    log("Found %d models in %s" % (len(files), model_dir))
+    # Not cancellable: a cancelled dialog used to end the loop silently after a few files.
     with unreal.ScopedSlowTask(len(files), "Importing NULL-ACTION real models") as progress:
-        progress.make_dialog(True)
+        progress.make_dialog(False)
         for name_ext in files:
-            if progress.should_cancel():
-                break
             name = os.path.splitext(name_ext)[0]
             progress.enter_progress_frame(1, "Importing " + name)
             folder = ROOT + "/" + name
@@ -150,11 +150,10 @@ def import_animals():
         return 0
     count = 0
     files = sorted(f for f in os.listdir(animal_dir) if f.lower().endswith(".glb"))
+    log("Found %d animals in %s" % (len(files), animal_dir))
     with unreal.ScopedSlowTask(len(files), "Importing NULL-ACTION animals") as progress:
-        progress.make_dialog(True)
+        progress.make_dialog(False)
         for name_ext in files:
-            if progress.should_cancel():
-                break
             name = os.path.splitext(name_ext)[0]
             progress.enter_progress_frame(1, "Importing " + name)
             folder = ROOT + "/Animals/" + name
@@ -188,7 +187,8 @@ def texture(folder, stem, kind):
             break
     tex = assets.load_asset(path) if path else None
     if not isinstance(tex, unreal.Texture2D):
-        unreal.log_error("[NULL-ACTION import] Texture not found: " + stem)
+        seen = [c.split(".")[0].rsplit("/", 1)[-1] for c in assets.list_assets(folder, recursive=True, include_folder=False)]
+        unreal.log_error("[NULL-ACTION import] Texture not found: %s (assets in %s: %s)" % (stem, folder, ", ".join(seen) or "none"))
         return None
     if kind == "normal":
         tex.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_NORMALMAP)
@@ -214,7 +214,8 @@ def build_terrain_material():
         color_stem = stem + ("_col_2k" if key == "snow" else "_diff_2k")
         layers[key] = (texture(folder, color_stem, "color"), texture(folder, stem + "_nor_dx_2k", "normal"), texture(folder, stem + "_rough_2k", "mask"))
     if not all(all(layer) for layer in layers.values()):
-        unreal.log_error("[NULL-ACTION import] Terrain textures did not import; material skipped.")
+        missing = [key for key, layer in layers.items() if not all(layer)]
+        unreal.log_error("[NULL-ACTION import] Terrain textures did not import (layers: %s); material skipped." % ", ".join(missing))
         return False
 
     path = folder + "/M_NA_Terrain"
@@ -387,6 +388,7 @@ def main():
     except Exception as error:
         unreal.log_warning("[NULL-ACTION import] Foliage fix skipped: " + str(error))
     log(message)
+    log("Pack folder used: " + PACK)
     unreal.EditorDialog.show_message("NULL-ACTION real assets", message, unreal.AppMsgType.OK)
 
 
