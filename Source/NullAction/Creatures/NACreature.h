@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
 #include "Interaction/NAInteractable.h"
+#include "Core/NAAssetSettings.h"
 #include "NACreature.generated.h"
 
 class UNAHealthComponent;
@@ -123,6 +124,8 @@ private:
 		const FVector& SizeCm, const FRotator& Rotation, bool bEmber, FName HitTag = NAME_None);
 	void AnimateBody(float DeltaSeconds);
 
+	/** Clips of a real animated model (from the asset pack), played by speed when it has no Animation Blueprint. */
+	FNALocomotionAnims RealAnims;
 	FVector DenLocation = FVector::ZeroVector;
 	TWeakObjectPtr<AActor> LastAttacker;
 	float GaitPhase = 0.f;

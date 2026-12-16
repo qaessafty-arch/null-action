@@ -186,6 +186,10 @@ void ANAHorse::BeginPlay()
 	if (NAAssets::ApplyModel(GetModelSlot(), GetMesh(), GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight()))
 	{
 		if (USceneComponent* Shapes = GetShapeRoot()) { Shapes->SetVisibility(false, true); }
+		if (GetModelSlot().AnimClass.IsNull())
+		{
+			NAAssets::FindLocomotionAnims(GetMesh()->GetSkeletalMeshAsset(), RealAnims);
+		}
 	}
 	for (UStaticMeshComponent* Part : HoofParts)
 	{
@@ -674,6 +678,10 @@ void ANAHorse::ThinkServer(float DeltaSeconds)
 void ANAHorse::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	if (RealAnims.IsValid() && GetNetMode() != NM_DedicatedServer)
+	{
+		NAAssets::PlayLocomotion(GetMesh(), RealAnims, GetVelocity().Size2D(), 220.f, 900.f, false, IsDead());
+	}
 	if (IsDead())
 	{
 		return;

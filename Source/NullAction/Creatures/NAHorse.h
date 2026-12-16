@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
 #include "Interaction/NAInteractable.h"
+#include "Core/NAAssetSettings.h"
 #include "NAHorse.generated.h"
 
 class UNAHealthComponent;
@@ -84,6 +85,8 @@ protected:
 	UPROPERTY(Replicated) float Stamina = 100.f;
 	UPROPERTY(ReplicatedUsing = OnRep_Gallop) bool bGalloping = false;
 	UPROPERTY(ReplicatedUsing = OnRep_Coat) uint8 CoatIndex = 0;
+	/** Clips of a real animated model (from the asset pack), played by speed when it has no Animation Blueprint. */
+	FNALocomotionAnims RealAnims;
 	UPROPERTY(ReplicatedUsing = OnRep_Rider) TObjectPtr<ANAPlayerCharacter> Rider;
 
 	UFUNCTION() void OnRep_Tamed();

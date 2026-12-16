@@ -132,6 +132,50 @@ def import_models():
     return count
 
 
+def assets_of_class(folder, class_name):
+    found = []
+    for path in assets.list_assets(folder, recursive=True, include_folder=False):
+        data = assets.find_asset_data(path)
+        if data and str(data.asset_class_path.asset_name) == class_name:
+            found.append(path.split(".")[0])
+    return found
+
+
+def import_animals():
+    """Rigged, animated animals (RealAssets/Animals/*.glb): skeletal mesh + skeleton + one clip per animation.
+    The mesh is renamed to the file name so Config/DefaultGame.ini finds it; the game picks the idle/walk/run/
+    attack/death clips from the same folder by name."""
+    animal_dir = os.path.join(PACK, "Animals")
+    if not os.path.isdir(animal_dir):
+        return 0
+    count = 0
+    files = sorted(f for f in os.listdir(animal_dir) if f.lower().endswith(".glb"))
+    with unreal.ScopedSlowTask(len(files), "Importing NULL-ACTION animals") as progress:
+        progress.make_dialog(True)
+        for name_ext in files:
+            if progress.should_cancel():
+                break
+            name = os.path.splitext(name_ext)[0]
+            progress.enter_progress_frame(1, "Importing " + name)
+            folder = ROOT + "/Animals/" + name
+            run_import([os.path.join(animal_dir, name_ext)], folder)
+            meshes = assets_of_class(folder, "SkeletalMesh")
+            if not meshes:
+                unreal.log_error("[NULL-ACTION import] No skeletal mesh came out of " + name_ext + ".")
+                continue
+            target = folder + "/" + name
+            source = target if target in meshes else meshes[0]
+            if source != target:
+                if assets.does_asset_exist(target):
+                    assets.delete_asset(target)
+                assets.rename_asset(source, target)
+            assets.save_asset(target, only_if_is_dirty=False)
+            clips = assets_of_class(folder, "AnimSequence")
+            log("Imported animal %s with %d animation clips" % (target, len(clips)))
+            count += 1
+    return count
+
+
 # ----- Terrain material ----------------------------------------------------------------------------
 
 def texture(folder, stem, kind):
@@ -278,9 +322,10 @@ def build_terrain_material():
 def main():
     log("Pack folder: " + PACK)
     models = import_models()
+    animals = import_animals()
     terrain = build_terrain_material()
-    message = "Imported %d models%s.\nRestart the editor (or press Play) to see them in the world." % (
-        models, " and the terrain material" if terrain else " (terrain material FAILED - see Output Log)")
+    message = "Imported %d models, %d animated animals%s.\nRestart the editor (or press Play) to see them in the world." % (
+        models, animals, " and the terrain material" if terrain else " (terrain material FAILED - see Output Log)")
     try:  # Keep needles and grass blades from vanishing at a distance (see FixFoliage.py).
         import importlib.util, os as _os
         spec = importlib.util.spec_from_file_location("na_fix_foliage", _os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "Scripts", "FixFoliage.py"))

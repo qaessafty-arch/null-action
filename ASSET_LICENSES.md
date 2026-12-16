@@ -1,21 +1,55 @@
-# Third-party assets
+# Third-party assets and credits
 
 ## RealAssets pack (downloaded separately, not stored in git)
 
-Every model and texture in the RealAssets pack comes from **Poly Haven** (https://polyhaven.com) and is licensed **CC0 1.0 Universal (public domain)**.
-- You can use them commercially.
-- No attribution is required. We credit Poly Haven anyway.
+The pack is built by `Tools/AssetPack/build_pack.py` from `Tools/AssetPack/manifest.json`. Only two kinds of licence are accepted, and the build refuses anything else:
+- **CC0** (public domain).
+- **CC-BY** (free, commercial use allowed, **the author must be credited**). The credits are below and must ship with the game, for example in a Credits screen or file.
 
-The pack is built by `Tools/AssetPack/build_pack.py` from `Tools/AssetPack/manifest.json`, so anyone can rebuild it.
+How the models were repackaged for Unreal:
+- Variants were split.
+- Parts were merged.
+- Models were resized to real-world sizes.
+- Foliage alpha maps were merged into PNG textures.
+- Animals were given an extra root node that turns, sizes and grounds them; their skeletons and animations are unchanged.
 
-The models were repackaged for Unreal:
-- Variants were split into separate meshes; small clumps were merged into patches.
-- Multi-part props were merged, with their transforms baked in.
-- Some meshes were rescaled.
-- The guns' origins were moved to the grip.
-- For foliage, Poly Haven's separate alpha maps were merged into the colour textures (as PNG) so leaves cut out properly.
+### Sketchfab: Creative Commons Attribution (credit required)
 
-Geometry, materials and textures are otherwise unchanged.
+| Meshes in the game | Original model | Licence | Source |
+|---|---|---|---|
+| SK_Bear | "Realistic Animated Bear 3D Model" by **WildMesh_3D** | CC Attribution | https://sketchfab.com/3d-models/realistic-animated-bear-3d-model-bffc3c87d2d148ff8533e1cc8a11c9f1 |
+| SK_Doe | "Realistic Animated Doe 3D Model" by **WildMesh_3D** | CC Attribution | https://sketchfab.com/3d-models/realistic-animated-doe-3d-model-b6172618aa304473a4cf7b9246c0a218 |
+| SK_Horse | "Horse" by **henry_7** | CC Attribution | https://sketchfab.com/3d-models/horse-a6f860e43e364619bccb174a1ac7d0c9 |
+| SK_Wolf | "Gray Wolf (Northwestern Wolf) Rigged, Animated" by **animalanimator** | CC Attribution | https://sketchfab.com/3d-models/gray-wolf-northwestern-wolf-rigged-animated-747ff8f2e4ca4a4c8df2ae315db97c7b |
+| SK_Boar | "Wild Boar - Male" by **Dakta.Grower.Nzl** | CC Attribution | https://sketchfab.com/3d-models/wild-boar-male-12f708036ee4452b96c0352acb1c6fbf |
+| SK_Bighorn | "BigHorn Animated Cel Shading 3D Model" by **WildMesh_3D** | CC Attribution | https://sketchfab.com/3d-models/bighorn-animated-cel-shading-3d-model-af8f7d0ad22e4bebbf14772e54a74523 |
+| SK_Pronghorn | "Pronghorn Animated Cel Shading 3D Model" by **WildMesh_3D** | CC Attribution | https://sketchfab.com/3d-models/pronghorn-animated-cel-shading-3d-model-f2f60199a0614a438cd8c0432c1b3b8d |
+| SK_Hyena | "Hyena" by **planeta-elefante** | CC Attribution | https://sketchfab.com/3d-models/hyena-134831b49ca54a1ab8f5bf28441fc2fc |
+| SK_BroadleafTree_A, SK_BroadleafTree_B, SK_BroadleafTree_C, SK_BroadleafTree_D, SK_BroadleafTree_E, SK_BroadleafTree_F, SK_BroadleafTree_G | "Realistic Trees Collection" by **jungle_jim** | CC Attribution | https://sketchfab.com/3d-models/realistic-trees-collection-fe67c886eebf4bcb988d7c45e69995ad |
+| SK_Oak_A, SK_Oak_B, SK_Oak_C | "Mighty Oak Trees" by **Jagobo** | CC Attribution | https://sketchfab.com/3d-models/mighty-oak-trees-4f6ab5594a8a415aba3f958682b9ced5 |
+| SK_ScotsPine | "HIGH QUALITY TREE 3/6" by **evan4129** | CC Attribution | https://sketchfab.com/3d-models/high-quality-tree-36-53623598e75844b696abf2b94566afa5 |
+| SK_BareOak_A, SK_BareOak_B | "3 English Oak Set (Quercus Robur) *Updated" by **Yag1z** | CC Attribution | https://sketchfab.com/3d-models/3-english-oak-set-quercus-robur-updated-750fac732a8c453e9dd748f1396275fa |
+| SK_DeadTree | "Old tree" by **evolveduk** | CC Attribution | https://sketchfab.com/3d-models/old-tree-3cb4d59eb4844dc4802480e9ee53785e |
+| SK_DeadCherry | "Cherry tree" by **matousekfoto** | CC Attribution | https://sketchfab.com/3d-models/cherry-tree-232e1f60165342afb09a40230f7a469d |
+| SK_Saguaro | "Realistic HD Saguaro cactus (15/30)" by **PlantCatalog** | CC Attribution | https://sketchfab.com/3d-models/realistic-hd-saguaro-cactus-1530-fb499e4ae4c749f58a9f10f60e38cf1a |
+| SK_SaguaroB | "Realistic HD Saguaro cactus (28/30)" by **PlantCatalog** | CC Attribution | https://sketchfab.com/3d-models/realistic-hd-saguaro-cactus-2830-386db8a965c443c390b91e2cc2528c7c |
+| SK_GreyRock | "Gray Big Rock" by **3dhdscan** | CC Attribution | https://sketchfab.com/3d-models/gray-big-rock-70b586d54a1e46ab9398f25369a39df3 |
+| SK_RockWall | "Stránská rock 1" by **3dhdscan** | CC Attribution | https://sketchfab.com/3d-models/stranska-rock-1-4118802ad14243d59f34c2be3fa77cd4 |
+| SK_BoulderField | "Cliff Rock Boulder Field" by **perz_scans** | CC Attribution | https://sketchfab.com/3d-models/cliff-rock-boulder-field-d1f2ce6f71aa4c19adbdc541cc888194 |
+| SK_Rock17 | "Rock 17 (Free) Rock Pack Vol.3" by **klessgyzen** | CC Attribution | https://sketchfab.com/3d-models/rock-17-free-rock-pack-vol3-112533f65f3d4848ae14d18ed59f0db2 |
+| SK_CliffFace | "Cliff Face" by **myvirtualworld** | CC Attribution | https://sketchfab.com/3d-models/cliff-face-f26cc0629f9f42729a78de81f2489230 |
+| SK_SandstoneCliff | "Rock Cliff ( Tirán - Moaña)" by **AlexandreGonzalezRivas** | CC Attribution | https://sketchfab.com/3d-models/rock-cliff-tiran-moana-a62ca9b92f844da18303f49a36839c2a |
+| SK_DesertRock_A, SK_DesertRock_B, SK_DesertRock_C, SK_DesertRock_D, SK_DesertRock_E, SK_DesertRock_F, SK_DesertRock_G, SK_DesertRock_H | "Desert | Rocks | Stones | Pack" by **yadrogames** | CC Attribution | https://sketchfab.com/3d-models/desert-rocks-stones-pack-c2208f5ccc004f1681d27de67fe75799 |
+| SK_RockOutcrop | "Riverside Rocks" by **pro.tusharkanta** | CC Attribution | https://sketchfab.com/3d-models/riverside-rocks-225bafd41fe84ffd92111333bdc867f7 |
+| SK_MossRockPile | "Moss covered rock pile" by **thesidekick** | CC Attribution | https://sketchfab.com/3d-models/moss-covered-rock-pile-b7461a9388fc4a6f96726d54df7e641d |
+| SK_AncientOak | "Skovfogedegen oak tree" by **rigsters** | CC Attribution | https://sketchfab.com/3d-models/skovfogedegen-oak-tree-fd582b0d4a8c4af1a1b5c4f21a481c93 |
+| SK_MeadowStump | "Stump in the meadow 1" by **3dhdscan** | CC Attribution | https://sketchfab.com/3d-models/stump-in-the-meadow-1-95023859e97f44ddb654037c1932f65c |
+| SK_RootStump | "Scanned Tree Trunk" by **NNihad** | CC Attribution | https://sketchfab.com/3d-models/scanned-tree-trunk-f26e87592c724abd92fffa6e3615ba9e |
+| SK_MossyLog | "Mossy old tree log" by **julianmalik** | CC Attribution | https://sketchfab.com/3d-models/mossy-old-tree-log-c65a00ca4a174653beb4c59cb42b9143 |
+| SK_GrassChunk | "Simple grass chunks" by **3dhdscan** | CC Attribution | https://sketchfab.com/3d-models/simple-grass-chunks-eb4f6dc9d4e3455ea3435385faf58b60 |
+| SK_FernGrass | "fern grass 02" by **POLYSCAN3D** | CC Attribution | https://sketchfab.com/3d-models/fern-grass-02-93d1f6a261e24b8394d0ea41cf985ef9 |
+
+### Poly Haven: CC0 (no credit required; credited anyway)
 
 | Meshes | Poly Haven asset |
 |---|---|

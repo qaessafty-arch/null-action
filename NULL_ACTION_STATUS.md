@@ -1,6 +1,44 @@
 # NULL-ACTION — Development Status
 
-_Last updated: 2026-12-15 — v2.6: a full world of real 3D (89 CC0 meshes across 4 lands, dense mixed scatter), reproducible asset pipeline. **v2.3 builds and runs on the owner's PC.** v2.4 to v2.6 are not yet built._
+_Last updated: 2026-12-16 — v2.7: real animated animals + Sketchfab scans (136 real models). **v2.3 builds and runs on the owner's PC.** v2.4 to v2.7 are not yet built._
+
+## v2.7: Sketchfab — real animated animals and photo-scanned nature
+
+Status: **written, not yet compiled or tested.** The models were downloaded, prepared and checked here: sizes measured, animals rendered head-first, and clip choices simulated on the real clip names. The Unreal import and the in-game animation haven't been run yet.
+
+- **Sketchfab in the pipeline** (`Tools/AssetPack`):
+  - Uses the owner's Sketchfab API token, which the network proxy adds; it's never stored in the repo or the game.
+  - Before every download, the build checks the licence and accepts only **CC0** or **CC-BY**.
+  - Credits for the CC-BY models are written to `ASSET_LICENSES.md`, which must ship with the game.
+  - Fan-made models of other franchises were deliberately skipped.
+- **8 real animated animals:**
+  - Frost Bear: realistic bear, 81 clips.
+  - Deer: doe, 55 clips.
+  - Horse: 28 clips.
+  - Grey Wolf: 10 clips.
+  - Wild Boar: 73 clips.
+  - Mountain Goat: bighorn sheep, 55 clips.
+  - Oryx: pronghorn, 53 clips.
+  - Dune Hyena: 11 clips.
+  - Each is kept rigged. In the file it's turned head-first, sized to a real body length, and put tail-at-origin on the ground.
+- **Game code:**
+  - Model slots have **FitHeight** and **bAutoFace**: the game turns the model to face forward, centres it on the collision capsule, and stands it on the ground.
+  - Without an Animation Blueprint, it finds the **idle/walk/run/attack/death** clips next to the model by name, skipping sideways, lying, jumping and transition variants.
+  - It plays them by speed, with the play rate matched to speed.
+  - Death clips play once; bites play the attack clip.
+- **24 photo-scanned and realistic nature models (Sketchfab, CC-BY):**
+  - Broadleaf trees, oaks, a Scots pine, bare oaks, dead trees.
+  - Saguaro cacti.
+  - Grey rocks, a rock wall, a boulder field, a cliff face, a sandstone cliff, a desert rock set, rock outcrops.
+  - A mossy rock pile, an ancient oak trunk, stumps, a mossy log.
+  - Grass tufts and fern grass.
+- Pack total: **136 meshes**, about 940 MB, split into 3 ZIPs (the upload limit is 400 MB).
+- The Unreal import script now also imports `RealAssets/Animals` as skeletal meshes with their animation clips.
+
+Honest limits:
+- The Ash Glider (flying mount), the Ash Stalker and the boss are original creatures and keep their procedural bodies. No suitable licensed model was found.
+- Animations are picked by name, with no blending between clips, so changing gait snaps rather than blends. An Animation Blueprint per animal would blend; the slots accept one.
+- A ridden real horse uses the stand-in rider seat height, so the rider may sit a little high or low.
 
 ## v2.6: every land filled with real 3D
 

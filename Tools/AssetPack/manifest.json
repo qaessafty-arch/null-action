@@ -1,5 +1,5 @@
 {
- "_comment": "Real-asset pack recipe. Every asset is CC0 from Poly Haven (polyhaven.com). 'out' is the Unreal mesh name; several variants become out_A, out_B... 'pick' keeps those object indices, 'max' the first N. 'scale' is baked into the mesh. 'use' says where the game places it: <biome>:<role> (biomes grassland/forest/mountains/desert; roles trees/rocks/details/plants/bushes) or prop:/weapon: slots. 'merge' joins all parts into one mesh; with 'centre' the merged patch is centred on its origin.",
+ "_comment": "Real-asset pack recipe. Every asset is CC0 from Poly Haven (polyhaven.com). 'out' is the Unreal mesh name; several variants become out_A, out_B... 'pick' keeps those object indices, 'max' the first N. 'scale' is baked into the mesh. 'use' says where the game places it: <biome>:<role> (biomes grassland/forest/mountains/desert; roles trees/rocks/details/plants/bushes) or prop:/weapon: slots. 'merge' joins all parts into one mesh; with 'centre' the merged patch is centred on its origin. Sketchfab entries ('sketchfab': model id) need the owner's Sketchfab API token (added by the network proxy) and only accept CC0 or CC-BY models; 'height' sizes one model, 'scene_height' sizes a whole pack, 'animal' entries are kept rigged and animated, turned head-first and sized to 'length_m'.",
  "assets": [
   {
    "id": "fir_tree_01",
@@ -455,6 +455,277 @@
    "scale": 0.6,
    "use": [
     "desert:bushes"
+   ]
+  },
+  {
+   "sketchfab": "bffc3c87d2d148ff8533e1cc8a11c9f1",
+   "out": "SK_Bear",
+   "animal": "FrostBear",
+   "head": "+z",
+   "length_m": 2.1
+  },
+  {
+   "sketchfab": "b6172618aa304473a4cf7b9246c0a218",
+   "out": "SK_Doe",
+   "animal": "Deer",
+   "head": "+z",
+   "length_m": 1.6
+  },
+  {
+   "sketchfab": "a6f860e43e364619bccb174a1ac7d0c9",
+   "out": "SK_Horse",
+   "animal": "Horse",
+   "head": "+z",
+   "length_m": 2.3
+  },
+  {
+   "sketchfab": "747ff8f2e4ca4a4c8df2ae315db97c7b",
+   "out": "SK_Wolf",
+   "animal": "Wolf",
+   "head": "+z",
+   "length_m": 1.7
+  },
+  {
+   "sketchfab": "12f708036ee4452b96c0352acb1c6fbf",
+   "out": "SK_Boar",
+   "animal": "WildBoar",
+   "head": 135,
+   "length_m": 1.5
+  },
+  {
+   "sketchfab": "af8f7d0ad22e4bebbf14772e54a74523",
+   "out": "SK_Bighorn",
+   "animal": "MountainGoat",
+   "head": "+z",
+   "length_m": 1.6
+  },
+  {
+   "sketchfab": "f2f60199a0614a438cd8c0432c1b3b8d",
+   "out": "SK_Pronghorn",
+   "animal": "Oryx",
+   "head": "+z",
+   "length_m": 1.5
+  },
+  {
+   "sketchfab": "134831b49ca54a1ab8f5bf28441fc2fc",
+   "out": "SK_Hyena",
+   "animal": "DuneHyena",
+   "head": "+z",
+   "length_m": 1.5
+  },
+  {
+   "sketchfab": "fe67c886eebf4bcb988d7c45e69995ad",
+   "out": "SK_BroadleafTree",
+   "max": 7,
+   "scene_height": 9.0,
+   "use": [
+    "grassland:trees"
+   ]
+  },
+  {
+   "sketchfab": "4f6ab5594a8a415aba3f958682b9ced5",
+   "out": "SK_Oak",
+   "max": 3,
+   "scene_height": 12.0,
+   "use": [
+    "grassland:trees"
+   ]
+  },
+  {
+   "sketchfab": "53623598e75844b696abf2b94566afa5",
+   "out": "SK_ScotsPine",
+   "merge": true,
+   "height": 11.0,
+   "use": [
+    "forest:trees"
+   ]
+  },
+  {
+   "sketchfab": "750fac732a8c453e9dd748f1396275fa",
+   "out": "SK_BareOak",
+   "max": 3,
+   "scene_height": 10.0,
+   "use": [
+    "mountains:trees"
+   ]
+  },
+  {
+   "sketchfab": "3cb4d59eb4844dc4802480e9ee53785e",
+   "out": "SK_DeadTree",
+   "merge": true,
+   "height": 7.0,
+   "use": [
+    "desert:trees",
+    "mountains:trees"
+   ]
+  },
+  {
+   "sketchfab": "232e1f60165342afb09a40230f7a469d",
+   "out": "SK_DeadCherry",
+   "merge": true,
+   "height": 6.0,
+   "use": [
+    "mountains:trees"
+   ]
+  },
+  {
+   "sketchfab": "fb499e4ae4c749f58a9f10f60e38cf1a",
+   "out": "SK_Saguaro",
+   "merge": true,
+   "height": 7.0,
+   "use": [
+    "desert:trees"
+   ]
+  },
+  {
+   "sketchfab": "386db8a965c443c390b91e2cc2528c7c",
+   "out": "SK_SaguaroB",
+   "merge": true,
+   "height": 5.0,
+   "use": [
+    "desert:trees"
+   ]
+  },
+  {
+   "sketchfab": "70b586d54a1e46ab9398f25369a39df3",
+   "out": "SK_GreyRock",
+   "merge": true,
+   "height": 1.6,
+   "use": [
+    "grassland:rocks",
+    "mountains:rocks"
+   ]
+  },
+  {
+   "sketchfab": "4118802ad14243d59f34c2be3fa77cd4",
+   "out": "SK_RockWall",
+   "merge": true,
+   "height": 3.0,
+   "use": [
+    "mountains:rocks"
+   ]
+  },
+  {
+   "sketchfab": "d1f2ce6f71aa4c19adbdc541cc888194",
+   "out": "SK_BoulderField",
+   "merge": true,
+   "height": 4.0,
+   "use": [
+    "mountains:rocks"
+   ]
+  },
+  {
+   "sketchfab": "112533f65f3d4848ae14d18ed59f0db2",
+   "out": "SK_Rock17",
+   "merge": true,
+   "height": 1.4,
+   "use": [
+    "forest:rocks",
+    "grassland:rocks"
+   ]
+  },
+  {
+   "sketchfab": "f26cc0629f9f42729a78de81f2489230",
+   "out": "SK_CliffFace",
+   "merge": true,
+   "height": 6.0,
+   "use": [
+    "mountains:rocks"
+   ]
+  },
+  {
+   "sketchfab": "a62ca9b92f844da18303f49a36839c2a",
+   "out": "SK_SandstoneCliff",
+   "merge": true,
+   "height": 4.0,
+   "use": [
+    "desert:rocks"
+   ]
+  },
+  {
+   "sketchfab": "c2208f5ccc004f1681d27de67fe75799",
+   "out": "SK_DesertRock",
+   "max": 8,
+   "scene_height": 3.0,
+   "use": [
+    "desert:rocks"
+   ]
+  },
+  {
+   "sketchfab": "225bafd41fe84ffd92111333bdc867f7",
+   "out": "SK_RockOutcrop",
+   "merge": true,
+   "height": 1.2,
+   "use": [
+    "desert:details",
+    "grassland:details"
+   ]
+  },
+  {
+   "sketchfab": "b7461a9388fc4a6f96726d54df7e641d",
+   "out": "SK_MossRockPile",
+   "merge": true,
+   "height": 1.0,
+   "use": [
+    "forest:details"
+   ]
+  },
+  {
+   "sketchfab": "fd582b0d4a8c4af1a1b5c4f21a481c93",
+   "out": "SK_AncientOak",
+   "merge": true,
+   "height": 5.0,
+   "use": [
+    "grassland:details"
+   ]
+  },
+  {
+   "sketchfab": "95023859e97f44ddb654037c1932f65c",
+   "out": "SK_MeadowStump",
+   "merge": true,
+   "height": 0.7,
+   "use": [
+    "forest:details"
+   ]
+  },
+  {
+   "sketchfab": "f26e87592c724abd92fffa6e3615ba9e",
+   "out": "SK_RootStump",
+   "merge": true,
+   "height": 0.9,
+   "use": [
+    "forest:details"
+   ]
+  },
+  {
+   "sketchfab": "c65a00ca4a174653beb4c59cb42b9143",
+   "out": "SK_MossyLog",
+   "merge": true,
+   "height": 0.6,
+   "use": [
+    "forest:details",
+    "grassland:details"
+   ]
+  },
+  {
+   "sketchfab": "eb4f6dc9d4e3455ea3435385faf58b60",
+   "out": "SK_GrassChunk",
+   "scene_height": 0.6,
+   "use": [
+    "grassland:plants"
+   ],
+   "pick": [
+    3
+   ],
+   "no_group": true
+  },
+  {
+   "sketchfab": "93d1f6a261e24b8394d0ea41cf985ef9",
+   "out": "SK_FernGrass",
+   "merge": true,
+   "height": 0.5,
+   "use": [
+    "forest:plants"
    ]
   },
   {

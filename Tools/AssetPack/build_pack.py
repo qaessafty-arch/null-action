@@ -13,6 +13,7 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gltf_pack  # noqa: E402
@@ -25,6 +26,37 @@ def fetch(url, path):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     if not os.path.exists(path):
         subprocess.run(['curl', '-sS', '-m', '1800', '-L', '--retry', '3', '-o', path, url], check=True)
+
+
+SKETCHFAB = 'https://api.sketchfab.com/v3/models/'
+ALLOWED_LICENCES = {'cc0', 'by'}  # Public domain, or free with credit. Never NC/ND/SA/editorial/paid.
+
+
+def sketchfab_glb(uid, work):
+    """Downloads a Sketchfab model as GLB after checking its licence. Needs the owner's Sketchfab API
+    token, which the network proxy adds to requests to api.sketchfab.com (it is never stored here)."""
+    meta_path = os.path.join(work, 'meta', 'sketchfab_' + uid + '.json')
+    fetch(SKETCHFAB + uid, meta_path)
+    meta = json.load(open(meta_path))
+    slug = (meta.get('license') or {}).get('slug')
+    if slug not in ALLOWED_LICENCES or not meta.get('isDownloadable'):
+        raise SystemExit('Sketchfab model %s (%s) has licence %s or is not downloadable: refusing.' % (uid, meta.get('name'), slug))
+    target = os.path.join(work, 'sketchfab', uid + '.glb')
+    if not os.path.exists(target):
+        for attempt in range(8):
+            links = json.loads(subprocess.run(['curl', '-sS', '-m', '120', SKETCHFAB + uid + '/download'],
+                                              capture_output=True, text=True, check=True).stdout)
+            if 'Too many requests' not in str(links.get('detail', '')):
+                break
+            wait = 30 * (attempt + 1)  # Sketchfab limits downloads per minute: wait and try again.
+            print('   Sketchfab rate limit, waiting %d s...' % wait, flush=True)
+            time.sleep(wait)
+        if 'glb' not in links:
+            raise SystemExit('Sketchfab gave no GLB for %s: %s' % (uid, str(links)[:200]))
+        fetch(links['glb']['url'], target)
+    credit = {'name': meta.get('name'), 'author': meta['user']['username'], 'url': meta.get('viewerUrl'),
+              'licence': meta['license'].get('label'), 'slug': slug}
+    return target, credit
 
 
 def files_of(asset_id, work):
@@ -62,6 +94,9 @@ def build(work, out):
     os.makedirs(models, exist_ok=True)
     pack = []
     for asset in manifest['assets']:
+        if 'sketchfab' in asset:
+            pack += build_sketchfab(asset, work, out, models)
+            continue
         asset_id, res = asset['id'], asset.get('res', '1k')
         files = files_of(asset_id, work)
         gltf = files['gltf'][res]['gltf']
@@ -126,6 +161,85 @@ def build(work, out):
     write_config(pack, os.path.join(out, 'DefaultGame_snippet.ini'))
 
 
+def group_overlapping(source, objects):
+    """Packs often store one tree as several objects (trunk, leaves). Objects whose ground footprints
+    mostly overlap are one model: merge them."""
+    import numpy as np
+    boxes = []
+    for _, parts in objects:
+        points = []
+        for node_index, world in parts:
+            for prim in source.g['meshes'][source.g['nodes'][node_index]['mesh']]['primitives']:
+                pos = source.accessor(prim['attributes']['POSITION'])[0].astype(np.float64)[::7]
+                points.append(pos @ world[:3, :3].T + world[:3, 3])
+        stack = np.vstack(points)
+        boxes.append((stack[:, 0].min(), stack[:, 0].max(), stack[:, 2].min(), stack[:, 2].max()))
+    parent = list(range(len(objects)))
+
+    def root(i):
+        while parent[i] != i:
+            i = parent[i]
+        return i
+    for i in range(len(boxes)):
+        for j in range(i + 1, len(boxes)):
+            a, b = boxes[i], boxes[j]
+            overlap = max(0, min(a[1], b[1]) - max(a[0], b[0])) * max(0, min(a[3], b[3]) - max(a[2], b[2]))
+            smaller = min((a[1] - a[0]) * (a[3] - a[2]), (b[1] - b[0]) * (b[3] - b[2])) or 1e-9
+            if overlap / smaller > 0.5:
+                parent[root(j)] = root(i)
+    groups = {}
+    for i, (name, parts) in enumerate(objects):
+        groups.setdefault(root(i), (name, []))[1].extend(parts)
+    return list(groups.values())
+
+
+def build_sketchfab(asset, work, out, models):
+    """One Sketchfab entry: a static model (split/merged/sized like Poly Haven ones) or a rigged animal (kept whole)."""
+    uid = asset['sketchfab']
+    done = os.path.join(work, 'done', 'sketchfab_' + uid + '.json')
+    if os.path.exists(done):
+        return json.load(open(done))
+    glb, credit = sketchfab_glb(uid, work)
+    built = []
+    if 'animal' in asset:
+        animals = os.path.join(out, 'Animals')
+        os.makedirs(animals, exist_ok=True)
+        target = os.path.join(animals, asset['out'] + '.glb')
+        info = gltf_pack.prepare_animal(glb, target, asset.get('head', '+x'), asset['length_m'])
+        print('   measured: %.2f m long, %.2f m tall, tail at x=%.2f' % (info['length_m'], info['height_m'], info['tail_x']))
+        built.append({'mesh': asset['out'], 'source': 'sketchfab:' + uid, 'use': ['animal:' + asset['animal']],
+                      'length_m': asset['length_m'], 'credit': credit, 'kb': os.path.getsize(target) // 1024,
+                      'animations': len(info['animations'])})
+        print('%-22s %-24s %3d clips %7d KB  (%s by %s)' % (asset['out'], uid[:8], len(info['animations']),
+                                                         built[-1]['kb'], credit['licence'], credit['author']), flush=True)
+    else:
+        source = gltf_pack.Source(glb)
+        objects = source.objects() if asset.get('no_group') else group_overlapping(source, source.objects())
+        if asset.get('merge'):
+            objects = [(asset['out'], [p for _, parts in objects for p in parts])]
+        if 'pick' in asset:
+            objects = [objects[i] for i in asset['pick'] if i < len(objects)]
+        elif 'max' in asset:
+            objects = objects[:asset['max']]
+        scale = asset.get('scale', 1.0)
+        if 'scene_height' in asset:
+            # A pack of several models: size the whole set together so big stays big and small stays small.
+            ys = gltf_pack.posed_points(source)[:, 1]
+            scale = asset['scene_height'] / max(1e-6, float(ys.max() - ys.min()))
+        for index, (_, parts) in enumerate(objects):
+            name = asset['out'] if len(objects) == 1 else '%s_%s' % (asset['out'], chr(ord('A') + index))
+            target = os.path.join(models, name + '.glb')
+            tris = gltf_pack.pack_object(source, parts, target, recentre='bbox', scale=scale,
+                                         fit_height=asset.get('height'), ground=True)
+            built.append({'mesh': name, 'source': 'sketchfab:' + uid, 'use': asset['use'], 'triangles': tris,
+                          'kb': os.path.getsize(target) // 1024, 'credit': credit})
+            print('%-22s %-24s %8d tris %7d KB  (%s by %s)' % (name, uid[:8], tris, built[-1]['kb'],
+                                                             credit['licence'], credit['author']), flush=True)
+    os.makedirs(os.path.dirname(done), exist_ok=True)
+    json.dump(built, open(done, 'w'))
+    return built
+
+
 def path_of(mesh):
     return '"%s/%s/%s.%s"' % (ROOT, mesh, mesh, mesh)
 
@@ -144,6 +258,12 @@ def write_config(pack, target):
     special = {'prop:campfire': 'Campfire=(Mesh=%s,Scale=0.75)', 'prop:crate': 'LootCrate=(Mesh=%s,Scale=0.85)',
                'weapon:pistol': 'Pistol=(Model=(Mesh=%s,Scale=1.0))',
                'weapon:rifle': 'AssaultRifle=(Model=(Mesh=%s,Scale=1.0))\nSniperRifle=(Model=(Mesh=%s,Scale=1.0))'}
+    for m in pack:
+        for use in m['use']:
+            if use.startswith('animal:'):
+                slot = use.split(':', 1)[1]
+                lines.append('%s=(Mesh="%s/Animals/%s/%s.%s",Scale=1.0,bAutoFace=True)' % (
+                    slot, ROOT, m['mesh'], m['mesh'], m['mesh']))
     for use, template in special.items():
         for m in pack:
             if use in m['use']:

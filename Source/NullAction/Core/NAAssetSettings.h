@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Engine/DeveloperSettings.h"
+#include "UObject/StrongObjectPtr.h"
 #include "NAAssetSettings.generated.h"
 
 class USkeletalMesh;
@@ -27,8 +28,28 @@ struct FNAModelSlot
 	UPROPERTY(EditAnywhere, Config, Category = "Model") FVector Offset = FVector::ZeroVector;
 	UPROPERTY(EditAnywhere, Config, Category = "Model") FRotator Rotation = FRotator(0.f, -90.f, 0.f);
 	UPROPERTY(EditAnywhere, Config, Category = "Model") float Scale = 1.f;
+	/** If > 0: scale the model so it stands this tall (cm), whatever units it was made in (overrides Scale). */
+	UPROPERTY(EditAnywhere, Config, Category = "Model") float FitHeight = 0.f;
+	/** Turn the model so its head faces forward and centre it on the capsule (models from the asset pack are
+	 *  prepared with the tail at the origin and the body pointing along one axis). Overrides Rotation's yaw. */
+	UPROPERTY(EditAnywhere, Config, Category = "Model") bool bAutoFace = false;
 
 	bool IsSet() const { return !Mesh.IsNull(); }
+};
+
+/** Animation clips found next to an imported animal model (by name: idle, walk, run, attack, death). */
+struct FNALocomotionAnims
+{
+	TWeakObjectPtr<class UAnimSequence> Idle;
+	TWeakObjectPtr<class UAnimSequence> Walk;
+	TWeakObjectPtr<class UAnimSequence> Run;
+	TWeakObjectPtr<class UAnimSequence> Attack;
+	TWeakObjectPtr<class UAnimSequence> Death;
+	/** Hard references so the clips stay loaded while the animal lives. */
+	TArray<TStrongObjectPtr<UObject>> Keep;
+	/** The clip currently playing (so it's only restarted when the state changes). */
+	TWeakObjectPtr<class UAnimSequence> Playing;
+	bool IsValid() const { return Idle.IsValid() || Walk.IsValid() || Run.IsValid(); }
 };
 
 /** A real static mesh for a prop (weapon, building piece, crate) and how to fit it. */
@@ -172,6 +193,16 @@ namespace NAAssets
 	 * The caller then hides its stand-in shapes.
 	 */
 	NULLACTION_API bool ApplyModel(const FNAModelSlot& Slot, class USkeletalMeshComponent* MeshComponent, float CapsuleHalfHeight);
+
+	/** Finds idle/walk/run/attack/death clips for the mesh's skeleton in the mesh's folder (works in packaged games). */
+	NULLACTION_API void FindLocomotionAnims(const class USkeletalMesh* Mesh, FNALocomotionAnims& Out);
+
+	/**
+	 * Plays the clip that fits the animal's state on a mesh with no Animation Blueprint: death (once), attack,
+	 * run, walk or idle by ground speed (cm/s), with the play rate matched to the speed.
+	 */
+	NULLACTION_API void PlayLocomotion(class USkeletalMeshComponent* MeshComponent, FNALocomotionAnims& Anims,
+		float Speed, float WalkSpeed, float RunSpeed, bool bAttacking, bool bDead);
 
 	/** Loads a soft static mesh if it exists in the project, else null. */
 	NULLACTION_API UStaticMesh* LoadStatic(const TSoftObjectPtr<UStaticMesh>& Path);

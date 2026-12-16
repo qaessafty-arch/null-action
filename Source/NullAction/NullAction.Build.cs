@@ -28,7 +28,8 @@ public class NullAction : ModuleRules
 
 		PrivateDependencyModuleNames.AddRange(new string[]
 		{
-			"AnimGraphRuntime"
+			"AnimGraphRuntime",
+			"AssetRegistry"
 		});
 	}
 }

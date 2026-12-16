@@ -52,5 +52,5 @@ For deeper profiling, run the game with `-trace=cpu,gpu,frame` and open the resu
 ## 6. Before any public release (owner decisions)
 
 - [ ] Choose a store (Steam, Epic, itch.io) and create the developer account. This is your action and needs your approval.
-- [ ] Credits screen and licences: ASSET_LICENSES.md (Poly Haven CC0, Epic mannequin under the UE EULA).
+- [ ] Credits: ship ASSET_LICENSES.md with the game. CC-BY models (Sketchfab) **require** their authors to be credited. Poly Haven is CC0; the Epic mannequin is under the UE EULA.
 - [ ] Android: set up the SDK/NDK in Unreal, then test on a real phone (BUG-014).

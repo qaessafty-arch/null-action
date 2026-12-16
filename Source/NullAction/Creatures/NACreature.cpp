@@ -214,6 +214,10 @@ void ANACreature::BeginPlay()
 	if (NAAssets::ApplyModel(GetModelSlot(), GetMesh(), GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight()))
 	{
 		VisualRoot->SetVisibility(false, true);
+		if (GetModelSlot().AnimClass.IsNull())
+		{
+			NAAssets::FindLocomotionAnims(GetMesh()->GetSkeletalMeshAsset(), RealAnims);
+		}
 	}
 
 	HealthComponent->OnDeathStateChanged.AddDynamic(this, &ANACreature::HandleDeathStateChanged);
@@ -438,6 +442,11 @@ void ANACreature::Tick(float DeltaSeconds)
 	if (GetNetMode() != NM_DedicatedServer)
 	{
 		AnimateBody(DeltaSeconds); // Purely cosmetic: no need on a dedicated server.
+		if (RealAnims.IsValid())
+		{
+			const bool bBiting = LifeTime - BiteAnimStartTime < 0.7f;
+			NAAssets::PlayLocomotion(GetMesh(), RealAnims, GetVelocity().Size2D(), 200.f, 600.f, bBiting, IsDead());
+		}
 	}
 }
 
