@@ -184,6 +184,9 @@ public:
 	UPROPERTY(EditAnywhere, Config, Category = "Effects") TSoftObjectPtr<UNiagaraSystem> CampfireFire;
 	UPROPERTY(EditAnywhere, Config, Category = "Effects") TSoftObjectPtr<UNiagaraSystem> LightningStrike;
 	UPROPERTY(EditAnywhere, Config, Category = "Effects") TSoftObjectPtr<UNiagaraSystem> AshRebirth;
+	/** Wildfire flames (glowing, unlit) and smoke (soft, translucent); the import script makes both. */
+	UPROPERTY(EditAnywhere, Config, Category = "Effects") TSoftObjectPtr<UMaterialInterface> FireMaterial;
+	UPROPERTY(EditAnywhere, Config, Category = "Effects") TSoftObjectPtr<UMaterialInterface> SmokeMaterial;
 };
 
 namespace NAAssets

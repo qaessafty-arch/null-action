@@ -11,7 +11,7 @@
 #include "World/NATerrainManager.h"
 
 // Biome wildlife: each land has its own hunters and prey, spawned out of sight around players and
-// removed once nobody is near. This keeps the 8 x 8 km map alive without simulating thousands of
+// removed once nobody is near. This keeps the 16 x 16 km map alive without simulating thousands of
 // animals (and without the server building terrain around animals nobody can see).
 
 namespace NAWildlifeSpawn

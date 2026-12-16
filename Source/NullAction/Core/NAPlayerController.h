@@ -48,7 +48,8 @@ enum class ENAAdminCommand : uint8
 	DayLength,
 	Survival,
 	Event,
-	GiveXP
+	GiveXP,
+	Fire
 };
 
 /** Which full-screen menu (if any) this player is looking at. */
@@ -139,6 +140,8 @@ public:
 	UFUNCTION(Exec) void NASurvival(const FString& Level);
 	UFUNCTION(Exec) void NAEvent(const FString& Which = TEXT(""));
 	UFUNCTION(Exec) void NAGiveXP(int32 Amount);
+	/** Owner tool: start a wildfire 15 m in front of you (only where the ground can burn). */
+	UFUNCTION(Exec) void NAFire();
 
 	/** Spend a skill point (also from the K / skills tab). */
 	UFUNCTION(Exec) void NASkill(const FString& SkillName);

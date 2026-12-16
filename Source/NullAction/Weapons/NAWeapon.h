@@ -34,6 +34,12 @@ struct FNAWeaponStats
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Damage") int32 PelletsPerShot = 1;
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Damage") float RangeCm = 10000.f;
 
+	/** Ballistics: muzzle speed (cm/s), air drag (fraction of speed lost per second relative to the air), and the
+	 *  distance the sights are zeroed at (shots hit the crosshair there; beyond it they drop, before it they're high). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Ballistics") float MuzzleVelocity = 40000.f;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Ballistics") float DragPerSecond = 0.5f;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Ballistics") float ZeroRangeCm = 2500.f;
+
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Accuracy") float HipSpreadDegrees = 2.f;
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Accuracy") float AimSpreadDegrees = 0.5f;
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Accuracy") float RecoilPitchDegrees = 0.8f;

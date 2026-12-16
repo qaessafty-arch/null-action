@@ -33,8 +33,8 @@ namespace NATerrain
 	NULLACTION_API FBiomeWeights BiomeWeightsAt(float X, float Y);
 	NULLACTION_API EBiome BiomeAt(float X, float Y);
 	NULLACTION_API FString BiomeName(EBiome Biome);
-	/** Half the map's edge length: the world is 8 x 8 km, ringed by impassable cliffs. */
-	inline float MapHalfSize() { return 400000.f; }
+	/** Half the map's edge length: the world is 16 x 16 km, ringed by impassable cliffs. */
+	inline float MapHalfSize() { return 800000.f; }
 	/** Snow starts around 220 m up in the peaks; trees stop a little lower. */
 	inline float SnowLine() { return 22000.f; }
 	inline float TreeLine() { return 20000.f; }
@@ -99,6 +99,9 @@ public:
 
 	int32 GetLoadedChunkCount() const { return Chunks.Num(); }
 
+	/** Any machine: burn away grass and bushes around a spot (wildfire); they grow back when the area reloads. */
+	void ScorchArea(const FVector& Center, float Radius);
+
 	/** Server: harvest the tree or boulder at Location. Returns false if it's depleted (regrows later). */
 	bool TryHarvest(const FVector& Location);
 
@@ -113,7 +116,17 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "NullAction|Terrain") int32 ViewRadiusChunks = 6;
 	/** Smaller radius around pawns on the server (collision for players and AI). */
 	UPROPERTY(EditDefaultsOnly, Category = "NullAction|Terrain") int32 ServerRadiusChunks = 2;
-	UPROPERTY(EditDefaultsOnly, Category = "NullAction|Terrain") int32 MaxChunkBuildsPerFrame = 2;
+	UPROPERTY(EditDefaultsOnly, Category = "NullAction|Terrain") int32 MaxChunkBuildsPerFrame = 1;
+	/** Far horizon: coarse, collision-free terrain tiles beyond the detailed chunks, so the land never just ends. */
+	UPROPERTY(EditDefaultsOnly, Category = "NullAction|Terrain") float FarTileSize = 102400.f;
+	UPROPERTY(EditDefaultsOnly, Category = "NullAction|Terrain") int32 FarTileSegments = 32;
+	UPROPERTY(EditDefaultsOnly, Category = "NullAction|Terrain") int32 FarRadiusTiles = 5;
+	UPROPERTY() TMap<FIntPoint, TObjectPtr<UProceduralMeshComponent>> FarTiles;
+	void UpdateFarTiles(const FVector& ViewLocation);
+	/** Feeds the weather into the ground material: wet after rain, snow settling during snowfall. */
+	void UpdateGroundClimate();
+	float NextClimateUpdate = 0.f;
+	TArray<float> BaseSnowAmount;
 
 	UPROPERTY() TMap<FIntPoint, FNATerrainChunk> Chunks;
 
@@ -143,6 +156,9 @@ protected:
 private:
 	void BuildChunk(const FIntPoint& Key);
 	void BuildGround(FNATerrainChunk& Chunk, const FIntPoint& Key);
+	/** Builds terrain triangles for a square of ground (near chunks and far horizon tiles share this). */
+	void FillGroundMesh(UProceduralMeshComponent* Ground, float OriginX, float OriginY, float Size, int32 Segments, bool bCollision, bool bLowerEnvelope);
+	void EnsureGroundMaterials();
 	void BuildScatter(FNATerrainChunk& Chunk, const FIntPoint& Key);
 	void BuildGroundCover(FNATerrainChunk& Chunk, const FIntPoint& Key);
 	void DestroyChunk(FNATerrainChunk& Chunk);

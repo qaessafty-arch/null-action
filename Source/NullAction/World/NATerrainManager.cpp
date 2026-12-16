@@ -15,6 +15,7 @@
 #include "ProceduralMeshComponent.h"
 #include "UObject/ConstructorHelpers.h"
 #include "Core/NAAssetSettings.h"
+#include "World/NAWorldEnvironment.h"
 #include "Misc/PackageName.h"
 
 // ----- World shape --------------------------------------------------------------------------------
@@ -84,8 +85,8 @@ NATerrain::FBiomeWeights NATerrain::BiomeWeightsAt(float X, float Y)
 	using namespace NATerrainDetail;
 
 	// Wobble the coordinates so the borders between lands wander instead of running in straight lines.
-	const float WX = X + Noise(X, Y, 120000.f, FVector2D(3.3f, 7.1f)) * 70000.f;
-	const float WY = Y + Noise(X, Y, 120000.f, FVector2D(-5.9f, 2.2f)) * 70000.f;
+	const float WX = X + Noise(X, Y, 220000.f, FVector2D(3.3f, 7.1f)) * 130000.f;
+	const float WY = Y + Noise(X, Y, 220000.f, FVector2D(-5.9f, 2.2f)) * 130000.f;
 
 	// One score per direction (west, south, north, east); a soft maximum blends neighbours.
 	const float Scores[4] = { -WY, -WX, WX, WY };
@@ -95,7 +96,7 @@ NATerrain::FBiomeWeights NATerrain::BiomeWeightsAt(float X, float Y)
 	float Sum = 0.f;
 	for (int32 Index = 0; Index < 4; ++Index)
 	{
-		Weights[Index] = FMath::Exp((Scores[Index] - Best) / 15000.f);
+		Weights[Index] = FMath::Exp((Scores[Index] - Best) / 22000.f);
 		Sum += Weights[Index];
 	}
 
@@ -263,6 +264,11 @@ void ANATerrainManager::EndPlay(const EEndPlayReason::Type EndPlayReason)
 		DestroyChunk(Pair.Value);
 	}
 	Chunks.Empty();
+	for (TPair<FIntPoint, TObjectPtr<UProceduralMeshComponent>>& Pair : FarTiles)
+	{
+		if (Pair.Value) { Pair.Value->DestroyComponent(); }
+	}
+	FarTiles.Empty();
 	Super::EndPlay(EndPlayReason);
 }
 
@@ -344,6 +350,24 @@ void ANATerrainManager::Tick(float DeltaSeconds)
 		BuildChunk(Missing[Index].Value);
 	}
 
+	if (GetNetMode() != NM_DedicatedServer && GetWorld()->GetTimeSeconds() >= NextClimateUpdate)
+	{
+		NextClimateUpdate = GetWorld()->GetTimeSeconds() + 1.f;
+		UpdateGroundClimate();
+	}
+
+	// The far horizon is built only in frames with no nearby chunk to build, so it never causes a hitch.
+	if (Missing.Num() == 0 && GetNetMode() != NM_DedicatedServer)
+	{
+		if (const APlayerController* PC = GetWorld()->GetFirstPlayerController())
+		{
+			if (PC->PlayerCameraManager)
+			{
+				UpdateFarTiles(PC->PlayerCameraManager->GetCameraLocation());
+			}
+		}
+	}
+
 	// Drop chunks nobody needs any more (with a margin, so walking back and forth doesn't thrash).
 	TArray<FIntPoint> ToRemove;
 	for (const TPair<FIntPoint, FNATerrainChunk>& Pair : Chunks)
@@ -374,6 +398,79 @@ void ANATerrainManager::Tick(float DeltaSeconds)
 	}
 }
 
+void ANATerrainManager::UpdateFarTiles(const FVector& ViewLocation)
+{
+	const FIntPoint Center(FMath::FloorToInt(ViewLocation.X / FarTileSize), FMath::FloorToInt(ViewLocation.Y / FarTileSize));
+	const float Edge = NATerrain::MapHalfSize() + FarTileSize;
+
+	// Build the nearest missing tile (one per frame).
+	FIntPoint Best(0, 0);
+	int32 BestDistance = MAX_int32;
+	for (int32 DY = -FarRadiusTiles; DY <= FarRadiusTiles; ++DY)
+	{
+		for (int32 DX = -FarRadiusTiles; DX <= FarRadiusTiles; ++DX)
+		{
+			const int32 Distance = DX * DX + DY * DY;
+			const FIntPoint Key(Center.X + DX, Center.Y + DY);
+			if (Distance > FarRadiusTiles * FarRadiusTiles + 1 || Distance >= BestDistance || FarTiles.Contains(Key) ||
+				FMath::Abs(Key.X * FarTileSize) > Edge || FMath::Abs(Key.Y * FarTileSize) > Edge)
+			{
+				continue;
+			}
+			Best = Key;
+			BestDistance = Distance;
+		}
+	}
+	if (BestDistance != MAX_int32)
+	{
+		UProceduralMeshComponent* Tile = NewObject<UProceduralMeshComponent>(this);
+		Tile->SetupAttachment(RootComponent);
+		Tile->SetCastShadow(false); // Too far for shadows to matter; keeps the GPU cost low.
+		Tile->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Tile->RegisterComponent();
+		Tile->SetWorldLocation(FVector(Best.X * FarTileSize, Best.Y * FarTileSize, 0.f));
+		FillGroundMesh(Tile, Best.X * FarTileSize, Best.Y * FarTileSize, FarTileSize, FarTileSegments, /*bCollision*/ false, /*bLowerEnvelope*/ true);
+		FarTiles.Add(Best, Tile);
+	}
+
+	// Drop tiles well behind the player.
+	TArray<FIntPoint> Remove;
+	for (const TPair<FIntPoint, TObjectPtr<UProceduralMeshComponent>>& Pair : FarTiles)
+	{
+		const FIntPoint Delta = Pair.Key - Center;
+		if (Delta.X * Delta.X + Delta.Y * Delta.Y > (FarRadiusTiles + 2) * (FarRadiusTiles + 2))
+		{
+			Remove.Add(Pair.Key);
+		}
+	}
+	for (const FIntPoint& Key : Remove)
+	{
+		if (UProceduralMeshComponent* Tile = FarTiles[Key]) { Tile->DestroyComponent(); }
+		FarTiles.Remove(Key);
+	}
+}
+
+void ANATerrainManager::UpdateGroundClimate()
+{
+	const ANAWorldEnvironment* Environment = ANAWorldEnvironment::Get(this);
+	if (!Environment || RealGroundMaterials.Num() != BaseSnowAmount.Num())
+	{
+		return;
+	}
+	const float Wet = Environment->GetGroundWetness();
+	const float Snow = Environment->GetSnowCover();
+	// Sand and red rock take less snow (it blows off / melts on warm stone); everything else whitens fully.
+	static const float SnowTakes[NATerrainDetail::SurfaceCount] = { 1.f, 0.85f, 0.7f, 1.f, 0.35f, 0.3f };
+	for (int32 Surface = 0; Surface < RealGroundMaterials.Num(); ++Surface)
+	{
+		if (UMaterialInstanceDynamic* Look = RealGroundMaterials[Surface])
+		{
+			Look->SetScalarParameterValue(TEXT("Wetness"), Wet * (1.f - Snow));
+			Look->SetScalarParameterValue(TEXT("SnowAmount"), FMath::Max(BaseSnowAmount[Surface], Snow * SnowTakes[FMath::Min(Surface, NATerrainDetail::SurfaceCount - 1)]));
+		}
+	}
+}
+
 void ANATerrainManager::BuildChunk(const FIntPoint& Key)
 {
 	FNATerrainChunk& Chunk = Chunks.Add(Key);
@@ -384,21 +481,63 @@ void ANATerrainManager::BuildChunk(const FIntPoint& Key)
 
 void ANATerrainManager::BuildGround(FNATerrainChunk& Chunk, const FIntPoint& Key)
 {
-	using namespace NATerrainDetail;
-
 	UProceduralMeshComponent* Ground = NewObject<UProceduralMeshComponent>(this);
 	Ground->SetupAttachment(RootComponent);
 	Ground->bUseAsyncCooking = true; // Cook collision off the game thread.
 	Ground->SetCastShadow(true);
 	Ground->RegisterComponent();
 	Ground->SetWorldLocation(FVector(Key.X * ChunkSize, Key.Y * ChunkSize, 0.f));
+	FillGroundMesh(Ground, Key.X * ChunkSize, Key.Y * ChunkSize, ChunkSize, Resolution, /*bCollision*/ true, /*bLowerEnvelope*/ false);
+	Ground->SetCollisionProfileName(UCollisionProfile::BlockAll_ProfileName);
+	Chunk.Ground = Ground;
+}
 
-	const int32 N = Resolution + 1;
-	const float Step = ChunkSize / Resolution;
-	const float OriginX = Key.X * ChunkSize;
-	const float OriginY = Key.Y * ChunkSize;
+void ANATerrainManager::EnsureGroundMaterials()
+{
+	using namespace NATerrainDetail;
+	if (RealGroundMaterials.Num() == 0)
+	{
+		const TSoftObjectPtr<UMaterialInterface>& Configured = UNAAssetSettings::Get()->TerrainMaterial;
+		if (!Configured.IsNull() && FPackageName::DoesPackageExist(Configured.ToSoftObjectPath().GetLongPackageName()))
+		{
+			if (UMaterialInterface* RealGround = Configured.LoadSynchronous())
+			{
+				struct FSurfaceLook { float RockMix; float SnowMix; float SandMix; float ForestMix; FLinearColor Tint; };
+				const FSurfaceLook Looks[SurfaceCount] =
+				{
+					{ 0.00f, 0.f, 0.f, 0.f, FLinearColor(1.00f, 1.00f, 1.00f) }, // Grass
+					{ 0.00f, 0.f, 0.f, 1.f, FLinearColor(1.00f, 1.00f, 1.00f) }, // Forest floor: needles and moss
+					{ 1.00f, 0.f, 0.f, 0.f, FLinearColor(1.00f, 1.00f, 1.00f) }, // Rock
+					{ 0.20f, 1.f, 0.f, 0.f, FLinearColor(1.00f, 1.00f, 1.00f) }, // Snow
+					{ 0.00f, 0.f, 1.f, 0.f, FLinearColor(1.00f, 1.00f, 1.00f) }, // Sand: desert dunes, lake shore
+					{ 1.00f, 0.f, 0.f, 0.f, FLinearColor(1.30f, 0.72f, 0.50f) }, // Red mesa rock
+				};
+				for (int32 Surface = 0; Surface < SurfaceCount; ++Surface)
+				{
+					UMaterialInstanceDynamic* Look = UMaterialInstanceDynamic::Create(RealGround, this);
+					Look->SetScalarParameterValue(TEXT("RockAmount"), Looks[Surface].RockMix);
+					Look->SetScalarParameterValue(TEXT("SnowAmount"), Looks[Surface].SnowMix);
+					BaseSnowAmount.Add(Looks[Surface].SnowMix);
+					Look->SetScalarParameterValue(TEXT("SandAmount"), Looks[Surface].SandMix);
+					Look->SetScalarParameterValue(TEXT("ForestAmount"), Looks[Surface].ForestMix);
+					Look->SetVectorParameterValue(TEXT("Tint"), Looks[Surface].Tint);
+					RealGroundMaterials.Add(Look);
+				}
+			}
+		}
+	}
+}
 
-	// Sample the grid once.
+void ANATerrainManager::FillGroundMesh(UProceduralMeshComponent* Ground, float OriginX, float OriginY, float Size, int32 Segments,
+	bool bCollision, bool bLowerEnvelope)
+{
+	using namespace NATerrainDetail;
+
+	const int32 N = Segments + 1;
+	const float Step = Size / Segments;
+
+	// Sample the grid once. Far horizon tiles use the lowest height around each vertex, so their coarse
+	// surface always stays under the detailed near ground and never pokes through it.
 	TArray<FVector> GridPositions;
 	TArray<FVector> GridNormals;
 	GridPositions.SetNum(N * N);
@@ -409,7 +548,15 @@ void ANATerrainManager::BuildGround(FNATerrainChunk& Chunk, const FIntPoint& Key
 		{
 			const float WorldX = OriginX + X * Step;
 			const float WorldY = OriginY + Y * Step;
-			GridPositions[Y * N + X] = FVector(X * Step, Y * Step, NATerrain::HeightAt(WorldX, WorldY));
+			float Height = NATerrain::HeightAt(WorldX, WorldY);
+			if (bLowerEnvelope)
+			{
+				const float Half = Step * 0.5f;
+				Height = FMath::Min(Height, FMath::Min(
+					FMath::Min(NATerrain::HeightAt(WorldX - Half, WorldY), NATerrain::HeightAt(WorldX + Half, WorldY)),
+					FMath::Min(NATerrain::HeightAt(WorldX, WorldY - Half), NATerrain::HeightAt(WorldX, WorldY + Half)))) - 150.f;
+			}
+			GridPositions[Y * N + X] = FVector(X * Step, Y * Step, Height);
 			GridNormals[Y * N + X] = NATerrain::NormalAt(WorldX, WorldY);
 		}
 	}
@@ -434,15 +581,16 @@ void ANATerrainManager::BuildGround(FNATerrainChunk& Chunk, const FIntPoint& Key
 		}
 		const int32 NewIndex = Section.Vertices.Add(GridPositions[GridIndex]);
 		Section.Normals.Add(GridNormals[GridIndex]);
-		Section.UVs.Add(FVector2D(GridPositions[GridIndex].X, GridPositions[GridIndex].Y) / 400.f);
+		// UVs in world space (4 m per tile), so textures line up across chunks and far tiles.
+		Section.UVs.Add(FVector2D(OriginX + GridPositions[GridIndex].X, OriginY + GridPositions[GridIndex].Y) / 400.f);
 		Section.Colors.Add(SurfaceColors[SurfaceIndex]); // Lets a real terrain material tint by surface type.
 		Section.Remap.Add(GridIndex, NewIndex);
 		return NewIndex;
 	};
 
-	for (int32 Y = 0; Y < Resolution; ++Y)
+	for (int32 Y = 0; Y < Segments; ++Y)
 	{
-		for (int32 X = 0; X < Resolution; ++X)
+		for (int32 X = 0; X < Segments; ++X)
 		{
 			const int32 I00 = Y * N + X;
 			const int32 I10 = I00 + 1;
@@ -462,39 +610,7 @@ void ANATerrainManager::BuildGround(FNATerrainChunk& Chunk, const FIntPoint& Key
 	}
 
 	const TArray<FProcMeshTangent> NoTangents;
-	// The real terrain material (if imported) gets one instance per surface type. Its parameters say how
-	// much rock / snow to blend in and how to tint it, so grass, forest floor, cliffs, snow and lake mud
-	// all come from the same photo-scanned textures.
-	if (RealGroundMaterials.Num() == 0)
-	{
-		const TSoftObjectPtr<UMaterialInterface>& Configured = UNAAssetSettings::Get()->TerrainMaterial;
-		if (!Configured.IsNull() && FPackageName::DoesPackageExist(Configured.ToSoftObjectPath().GetLongPackageName()))
-		{
-			if (UMaterialInterface* RealGround = Configured.LoadSynchronous())
-			{
-				struct FSurfaceLook { float RockMix; float SnowMix; float SandMix; float ForestMix; FLinearColor Tint; };
-				const FSurfaceLook Looks[SurfaceCount] =
-				{
-					{ 0.00f, 0.f, 0.f, 0.f, FLinearColor(1.00f, 1.00f, 1.00f) }, // Grass
-					{ 0.00f, 0.f, 0.f, 1.f, FLinearColor(1.00f, 1.00f, 1.00f) }, // Forest floor: needles and moss
-					{ 1.00f, 0.f, 0.f, 0.f, FLinearColor(1.00f, 1.00f, 1.00f) }, // Rock
-					{ 0.20f, 1.f, 0.f, 0.f, FLinearColor(1.00f, 1.00f, 1.00f) }, // Snow
-					{ 0.00f, 0.f, 1.f, 0.f, FLinearColor(1.00f, 1.00f, 1.00f) }, // Sand: desert dunes, lake shore
-					{ 1.00f, 0.f, 0.f, 0.f, FLinearColor(1.30f, 0.72f, 0.50f) }, // Red mesa rock
-				};
-				for (int32 Surface = 0; Surface < SurfaceCount; ++Surface)
-				{
-					UMaterialInstanceDynamic* Look = UMaterialInstanceDynamic::Create(RealGround, this);
-					Look->SetScalarParameterValue(TEXT("RockAmount"), Looks[Surface].RockMix);
-					Look->SetScalarParameterValue(TEXT("SnowAmount"), Looks[Surface].SnowMix);
-					Look->SetScalarParameterValue(TEXT("SandAmount"), Looks[Surface].SandMix);
-					Look->SetScalarParameterValue(TEXT("ForestAmount"), Looks[Surface].ForestMix);
-					Look->SetVectorParameterValue(TEXT("Tint"), Looks[Surface].Tint);
-					RealGroundMaterials.Add(Look);
-				}
-			}
-		}
-	}
+	EnsureGroundMaterials();
 	for (int32 Surface = 0; Surface < SurfaceCount; ++Surface)
 	{
 		FSection& Section = Sections[Surface];
@@ -502,7 +618,7 @@ void ANATerrainManager::BuildGround(FNATerrainChunk& Chunk, const FIntPoint& Key
 		{
 			continue;
 		}
-		Ground->CreateMeshSection_LinearColor(Surface, Section.Vertices, Section.Triangles, Section.Normals, Section.UVs, Section.Colors, NoTangents, /*bCreateCollision*/ true);
+		Ground->CreateMeshSection_LinearColor(Surface, Section.Vertices, Section.Triangles, Section.Normals, Section.UVs, Section.Colors, NoTangents, bCollision);
 		if (RealGroundMaterials.IsValidIndex(Surface))
 		{
 			Ground->SetMaterial(Surface, RealGroundMaterials[Surface]);
@@ -512,9 +628,6 @@ void ANATerrainManager::BuildGround(FNATerrainChunk& Chunk, const FIntPoint& Key
 			Ground->SetMaterial(Surface, SurfaceMaterials[Surface]);
 		}
 	}
-	Ground->SetCollisionProfileName(UCollisionProfile::BlockAll_ProfileName);
-
-	Chunk.Ground = Ground;
 }
 
 UInstancedStaticMeshComponent* ANATerrainManager::MakeInstances(UStaticMesh* Shape, UMaterialInterface* Material, bool bCollision)
@@ -838,6 +951,43 @@ void ANATerrainManager::BuildGroundCover(FNATerrainChunk& Chunk, const FIntPoint
 				{
 					const float Size = Random.FRandRange(0.8f, 1.3f) * Biome.PlantScale;
 					RealComponent(Chunk, Model, Bush)->AddInstance(FTransform(Facing, FVector(X, Y, Z - 5.f), FVector(Size)), true);
+				}
+			}
+		}
+	}
+}
+
+void ANATerrainManager::ScorchArea(const FVector& Center, float Radius)
+{
+	const FIntPoint Key(FMath::FloorToInt(Center.X / ChunkSize), FMath::FloorToInt(Center.Y / ChunkSize));
+	for (int32 DY = -1; DY <= 1; ++DY)
+	{
+		for (int32 DX = -1; DX <= 1; ++DX)
+		{
+			FNATerrainChunk* Chunk = Chunks.Find(FIntPoint(Key.X + DX, Key.Y + DY));
+			if (!Chunk)
+			{
+				continue;
+			}
+			auto Burn = [&Center, Radius](UInstancedStaticMeshComponent* Instances)
+			{
+				if (Instances)
+				{
+					TArray<int32> Hit = Instances->GetInstancesOverlappingSphere(Center, Radius, true);
+					if (Hit.Num() > 0)
+					{
+						Instances->RemoveInstances(Hit);
+					}
+				}
+			};
+			Burn(Chunk->Grass);
+			Burn(Chunk->Bushes);
+			for (int32 Index = 0; Index < Chunk->RealMeshes.Num(); ++Index)
+			{
+				// Plants (3) and bushes (4) burn; trees, rocks and logs stay (blackened trunks would need new art).
+				if (Chunk->RealKinds.IsValidIndex(Index) && Chunk->RealKinds[Index] >= 3)
+				{
+					Burn(Chunk->RealMeshes[Index]);
 				}
 			}
 		}

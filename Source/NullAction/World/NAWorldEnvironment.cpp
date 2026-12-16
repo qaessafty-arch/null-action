@@ -208,6 +208,7 @@ FNAWeatherProfile ANAWorldEnvironment::GetBlendedProfile() const
 	P.MoveSpeed = FMath::Lerp(A.MoveSpeed, B.MoveSpeed, T);
 	P.NoiseRange = FMath::Lerp(A.NoiseRange, B.NoiseRange, T);
 	P.LightningPerMinute = FMath::Lerp(A.LightningPerMinute, B.LightningPerMinute, T);
+	P.WindSpeed = FMath::Lerp(A.WindSpeed, B.WindSpeed, T);
 	P.Tint = FMath::Lerp(A.Tint, B.Tint, T);
 	return P;
 }
@@ -217,6 +218,14 @@ float ANAWorldEnvironment::GetVisibilityScale() const
 	// Darkness and weather both cut how far you can be seen.
 	const float NightFactor = FMath::Lerp(0.55f, 1.f, GetDaylight());
 	return GetBlendedProfile().Visibility * NightFactor;
+}
+
+FVector ANAWorldEnvironment::GetWind() const
+{
+	// Prevailing westerly that swings through the day, plus gusts; storms blow harder.
+	const float Yaw = 70.f + 55.f * FMath::Sin(LocalTimeOfDay / 24.f * 2.f * PI) + 20.f * FMath::Sin(LocalTimeOfDay * 1.7f);
+	const float Gust = 1.f + 0.25f * FMath::Sin(LocalTimeOfDay * 37.f) * FMath::Sin(LocalTimeOfDay * 11.f);
+	return FRotator(0.f, Yaw, 0.f).Vector() * GetBlendedProfile().WindSpeed * Gust;
 }
 
 float ANAWorldEnvironment::GetAmbientTemperature() const
@@ -232,32 +241,42 @@ FNAWeatherProfile ANAWorldEnvironment::GetProfile(ENAWeather Weather)
 	switch (Weather)
 	{
 	case ENAWeather::Clear:
+		P.WindSpeed = 3.f;
 		break;
 	case ENAWeather::Cloudy:
+		P.WindSpeed = 5.f;
 		P.FogDensity = 0.02f; P.SunScale = 0.35f; P.SkyScale = 0.8f; P.Visibility = 0.95f; P.TemperatureOffset = -2.f;
 		break;
 	case ENAWeather::Rain:
+		P.WindSpeed = 6.f;
 		P.FogDensity = 0.035f; P.SunScale = 0.2f; P.SkyScale = 0.6f; P.Rain = 0.5f; P.Visibility = 0.8f; P.TemperatureOffset = -5.f; P.NoiseRange = 0.75f;
 		break;
 	case ENAWeather::HeavyRain:
+		P.WindSpeed = 9.f;
 		P.FogDensity = 0.06f; P.SunScale = 0.1f; P.SkyScale = 0.45f; P.Rain = 1.f; P.Visibility = 0.6f; P.TemperatureOffset = -7.f; P.NoiseRange = 0.55f;
 		break;
 	case ENAWeather::Thunderstorm:
+		P.WindSpeed = 14.f;
 		P.FogDensity = 0.07f; P.SunScale = 0.05f; P.SkyScale = 0.3f; P.Rain = 1.f; P.Visibility = 0.55f; P.TemperatureOffset = -8.f; P.NoiseRange = 0.5f; P.LightningPerMinute = 6.f;
 		break;
 	case ENAWeather::Fog:
+		P.WindSpeed = 1.f;
 		P.FogDensity = 0.3f; P.SunScale = 0.3f; P.SkyScale = 0.7f; P.Visibility = 0.35f; P.TemperatureOffset = -3.f; P.NoiseRange = 0.9f;
 		break;
 	case ENAWeather::Snow:
+		P.WindSpeed = 5.f;
 		P.FogDensity = 0.05f; P.SunScale = 0.3f; P.SkyScale = 0.8f; P.Snow = 0.6f; P.Visibility = 0.75f; P.TemperatureOffset = -18.f; P.MoveSpeed = 0.88f; P.NoiseRange = 0.8f;
 		break;
 	case ENAWeather::Blizzard:
+		P.WindSpeed = 17.f;
 		P.FogDensity = 0.25f; P.SunScale = 0.08f; P.SkyScale = 0.5f; P.Snow = 1.f; P.Visibility = 0.3f; P.TemperatureOffset = -28.f; P.MoveSpeed = 0.75f; P.NoiseRange = 0.5f;
 		break;
 	case ENAWeather::Windy:
+		P.WindSpeed = 12.f;
 		P.FogDensity = 0.015f; P.SunScale = 0.8f; P.Visibility = 0.95f; P.TemperatureOffset = -4.f; P.NoiseRange = 0.7f;
 		break;
 	case ENAWeather::DustStorm:
+		P.WindSpeed = 18.f;
 		P.FogDensity = 0.2f; P.SunScale = 0.25f; P.SkyScale = 0.6f; P.Dust = 1.f; P.Visibility = 0.35f; P.TemperatureOffset = 6.f; P.NoiseRange = 0.6f;
 		P.Tint = FLinearColor(0.55f, 0.38f, 0.15f, 0.25f);
 		break;
@@ -399,6 +418,17 @@ void ANAWorldEnvironment::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 
 	LocalTimeOfDay = FMath::Fmod(LocalTimeOfDay + HoursPerSecond * DeltaSeconds, 24.f);
+
+	// Ground water and snow: rain soaks the ground in a few minutes; sun, warmth and wind dry it over ten or so.
+	// Snow settles when it's snowing below freezing and melts above it.
+	{
+		const FNAWeatherProfile Now = GetBlendedProfile();
+		const float Air = GetAmbientTemperature();
+		const float Drying = (0.0006f + 0.0012f * GetDaylight() * Now.SunScale + 0.00008f * Now.WindSpeed) * FMath::Max(0.2f, Air / 20.f);
+		GroundWetness = FMath::Clamp(GroundWetness + (Now.Rain * 0.006f - (Now.Rain > 0.05f ? 0.f : Drying)) * DeltaSeconds, 0.f, 1.f);
+		const float Melt = Air > 1.f ? 0.0004f * (Air - 1.f) : 0.f;
+		SnowCover = FMath::Clamp(SnowCover + (Now.Snow * 0.0025f - Melt) * DeltaSeconds, 0.f, 1.f);
+	}
 	UpdateAmbience(DeltaSeconds);
 
 	if (HasAuthority())

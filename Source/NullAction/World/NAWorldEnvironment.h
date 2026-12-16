@@ -43,6 +43,7 @@ struct FNAWeatherProfile
 	float MoveSpeed = 1.f;         // Multiplies walking speed (deep snow).
 	float NoiseRange = 1.f;        // Multiplies how far footsteps carry (rain masks them).
 	float LightningPerMinute = 0.f;
+	float WindSpeed = 3.f;          // m/s at 10 m height.
 	FLinearColor Tint = FLinearColor::Transparent; // Screen tint (dust).
 };
 
@@ -75,6 +76,12 @@ public:
 	float GetVisibilityScale() const;
 	float GetAmbientTemperature() const;
 	float GetMoveSpeedScale() const { return GetBlendedProfile().MoveSpeed; }
+	/** Wind in m/s, as a horizontal vector pointing where it blows to. The direction drifts over the day;
+	 *  it is derived from the replicated clock and weather, so every machine gets the same wind. */
+	FVector GetWind() const;
+	/** 0..1: how wet the ground is (rain soaks it, sun and wind dry it) and how much snow lies on it. */
+	float GetGroundWetness() const { return GroundWetness; }
+	float GetSnowCover() const { return SnowCover; }
 	float GetNoiseScale() const { return GetBlendedProfile().NoiseRange; }
 
 	/** Server only. */
@@ -101,6 +108,9 @@ protected:
 
 	/** Optional thunder sound, played after lightning if assigned. */
 	UPROPERTY(EditDefaultsOnly, Category = "NullAction|Environment") TObjectPtr<USoundBase> ThunderSound;
+
+	float GroundWetness = 0.f;
+	float SnowCover = 0.f;
 
 	/** Real minutes for a full 24-hour day. */
 	UPROPERTY(EditAnywhere, Category = "NullAction|Environment") float DayLengthMinutes = 40.f;

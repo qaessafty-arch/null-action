@@ -308,9 +308,19 @@ def build_terrain_material():
     tinted = node(unreal.MaterialExpressionMultiply, 100, -1300)
     link(varied, "", tinted, "A")
     link(tint, "", tinted, "B")
-    mel.connect_material_property(tinted, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    # Rain: wet ground is darker and glossier (the game sets Wetness from the weather).
+    wetness = param("Wetness", 100, -1100)
+    wet_dark = node(unreal.MaterialExpressionLinearInterpolate, 300, -1200, const_a=1.0, const_b=0.55)
+    link(wetness, "", wet_dark, "Alpha")
+    wet_color = node(unreal.MaterialExpressionMultiply, 500, -1300)
+    link(tinted, "", wet_color, "A")
+    link(wet_dark, "", wet_color, "B")
+    mel.connect_material_property(wet_color, "", unreal.MaterialProperty.MP_BASE_COLOR)
     mel.connect_material_property(results[1], "", unreal.MaterialProperty.MP_NORMAL)
-    mel.connect_material_property(results[2], "", unreal.MaterialProperty.MP_ROUGHNESS)
+    wet_rough = node(unreal.MaterialExpressionLinearInterpolate, 300, -300, const_b=0.12)
+    link(results[2], "", wet_rough, "A")
+    link(wetness, "", wet_rough, "Alpha")
+    mel.connect_material_property(wet_rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
 
     mel.layout_material_expressions(mat)
     mel.recompile_material(mat)
@@ -319,10 +329,52 @@ def build_terrain_material():
     return True
 
 
+def build_effect_materials():
+    """M_NA_Fire (glowing additive flames) and M_NA_Smoke (soft translucent smoke) for the wildfire system."""
+    folder = ROOT + "/Effects"
+    made = 0
+    for name, additive, colour, strength, opacity in [("M_NA_Fire", True, (1.0, 0.36, 0.05), 9.0, None),
+                                                    ("M_NA_Smoke", False, (0.07, 0.07, 0.07), 1.0, 0.32)]:
+        path = folder + "/" + name
+        if assets.does_asset_exist(path):
+            assets.delete_asset(path)
+        mat = tools.create_asset(name, folder, unreal.Material, unreal.MaterialFactoryNew())
+        mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_ADDITIVE if additive else unreal.BlendMode.BLEND_TRANSLUCENT)
+        mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+        mat.set_editor_property("two_sided", True)
+        colour_node = mel.create_material_expression(mat, unreal.MaterialExpressionConstant3Vector, -600, 0)
+        colour_node.set_editor_property("constant", unreal.LinearColor(colour[0], colour[1], colour[2], 1))
+        boost = mel.create_material_expression(mat, unreal.MaterialExpressionMultiply, -400, 0)
+        boost.set_editor_property("const_b", strength)
+        mel.connect_material_expressions(colour_node, "", boost, "A")
+        # Soft edges: fade where the surface turns away from the camera.
+        fresnel = mel.create_material_expression(mat, unreal.MaterialExpressionFresnel, -600, 250)
+        soft = mel.create_material_expression(mat, unreal.MaterialExpressionOneMinus, -400, 250)
+        mel.connect_material_expressions(fresnel, "", soft, "")
+        emissive = mel.create_material_expression(mat, unreal.MaterialExpressionMultiply, -200, 0)
+        mel.connect_material_expressions(boost, "", emissive, "A")
+        mel.connect_material_expressions(soft, "", emissive, "B")
+        mel.connect_material_property(emissive, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+        if opacity is not None:
+            fade = mel.create_material_expression(mat, unreal.MaterialExpressionMultiply, -200, 250)
+            fade.set_editor_property("const_b", opacity)
+            mel.connect_material_expressions(soft, "", fade, "A")
+            mel.connect_material_property(fade, "", unreal.MaterialProperty.MP_OPACITY)
+        mel.recompile_material(mat)
+        assets.save_asset(path, only_if_is_dirty=False)
+        log("Built " + path)
+        made += 1
+    return made
+
+
 def main():
     log("Pack folder: " + PACK)
     models = import_models()
     animals = import_animals()
+    try:
+        build_effect_materials()
+    except Exception as error:
+        unreal.log_warning("[NULL-ACTION import] Fire/smoke materials skipped: " + str(error))
     terrain = build_terrain_material()
     message = "Imported %d models, %d animated animals%s.\nRestart the editor (or press Play) to see them in the world." % (
         models, animals, " and the terrain material" if terrain else " (terrain material FAILED - see Output Log)")

@@ -167,7 +167,7 @@ void ANAHUD::DrawMenu(ANAPlayerController* PC, float ScreenW, float ScreenH)
 			DrawText(State->GetPlayerName(), MenuText, ScreenW - 345.f, ScreenH - 110.f, nullptr, 1.1f);
 			DrawText(FString::Printf(TEXT("Level %d   |   Ash %d/%d   |   %d kills"), State->GetPlayerLevel(), State->GetAshCharges(),
 				ANAPlayerState::MaxAshCharges, State->GetKills()), MenuEmber, ScreenW - 345.f, ScreenH - 84.f, nullptr, 0.9f);
-			DrawText(TEXT("dev build 2.7"), MenuDim, ScreenW - 345.f, ScreenH - 62.f, nullptr, 0.8f);
+			DrawText(TEXT("dev build 2.8"), MenuDim, ScreenW - 345.f, ScreenH - 62.f, nullptr, 0.8f);
 		}
 		break;
 	}
@@ -229,7 +229,7 @@ void ANAHUD::DrawMenu(ANAPlayerController* PC, float ScreenW, float ScreenH)
 			TEXT("Stalker: hit the glowing eyes. Behemoth: ember core on its back, dodge red circles."),
 			TEXT("# GEAR"),
 			TEXT("Bow (silent, +60% vs creatures), traps, bait, binoculars (B), Hunting Knife."),
-			TEXT("The map is 8 x 8 km. The compass names the land you're in.") },
+			TEXT("The map is 16 x 16 km. The compass names the land you're in.") },
 			RightX + 20.f, ScreenH * 0.12f + 20.f, 22.f, 0.85f);
 		break;
 	}

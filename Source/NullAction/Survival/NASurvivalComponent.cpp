@@ -4,6 +4,7 @@
 #include "Combat/NAHealthComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Net/UnrealNetwork.h"
+#include "World/NAClimate.h"
 #include "World/NAWorldEnvironment.h"
 #include "Building/NABuildPiece.h"
 #include "Core/NAGameMode.h"
@@ -65,7 +66,8 @@ void UNASurvivalComponent::TickComponent(float DeltaTime, ELevelTick TickType, F
 	const float EnduranceBoost = 1.f + 0.12f * SkillRank(static_cast<uint8>(ENASkill::Endurance));
 	const float PoisonThirst = PoisonSeconds > 0.f ? 2.f : 1.f;
 	Hunger = FMath::Max(0.f, Hunger - HungerDrainPerSecond * Scale * SurvivalistCut * DeltaTime);
-	Thirst = FMath::Max(0.f, Thirst - ThirstDrainPerSecond * Scale * SurvivalistCut * PoisonThirst * DeltaTime);
+	const float Sweat = BodyTemperature > 38.f ? 2.2f : (BodyTemperature > 37.5f ? 1.4f : 1.f); // Heat makes you sweat out water.
+	Thirst = FMath::Max(0.f, Thirst - ThirstDrainPerSecond * Scale * SurvivalistCut * PoisonThirst * Sweat * DeltaTime);
 
 	// Fatigue: full to empty in ~50 minutes awake (faster when sprinting); resting by a fire restores it.
 	const bool bByFire = ANABuildPiece::FindCampfireNear(GetWorld(), Character->GetActorLocation(), 450.f) != nullptr;
@@ -128,35 +130,41 @@ void UNASurvivalComponent::TickComponent(float DeltaTime, ELevelTick TickType, F
 		Oxygen = FMath::Min(MaxOxygen, Oxygen + OxygenRecoverPerSecond * DeltaTime);
 	}
 
-	// Temperature: water and cold weather chill you; mild weather warms you back up; sprinting warms a little.
+	// Body heat balance: the body drifts towards a comfortable 37 C when the felt temperature is mild, cools in
+	// the cold (wind chill, wet clothes, cold water, altitude) and overheats in the desert sun.
 	const ANAWorldEnvironment* Environment = ANAWorldEnvironment::Get(this);
-	const float Ambient = Environment ? Environment->GetAmbientTemperature() : 20.f;
 	const bool bWetFromRain = Environment && Environment->GetBlendedProfile().Rain > 0.3f;
+	const FVector Where = Character->GetActorLocation();
 	if (Character->IsInWater())
 	{
-		BodyTemperature = FMath::Max(30.f, BodyTemperature - WaterCoolingPerSecond * DeltaTime);
+		const float Water = NAClimate::WaterTemperature(this, Where);
+		const float Rate = WaterCoolingPerSecond * FMath::Clamp((30.f - Water) / 12.f, 0.2f, 2.5f) * (bFurCoat ? 0.8f : 1.f);
+		BodyTemperature = FMath::Max(30.f, BodyTemperature - Rate * DeltaTime);
 	}
-	else if (bByFire)
+	else
 	{
-		// Sitting by a campfire warms you quickly, whatever the weather.
-		BodyTemperature = FMath::Min(NormalTemperature, BodyTemperature + 0.25f * DeltaTime);
-	}
-	else if (Ambient < 15.f)
-	{
-		float Cooling = (15.f - Ambient) * 0.0015f * (bWetFromRain ? 1.5f : 1.f);
-		if (Character->IsSprinting()) { Cooling *= 0.5f; }
-		if (bFurCoat) { Cooling *= 0.5f; }
-		BodyTemperature = FMath::Max(30.f, BodyTemperature - Cooling * DeltaTime);
-	}
-	else if (BodyTemperature < NormalTemperature)
-	{
-		const float Warm = WarmingPerSecond * (Character->IsSprinting() ? 1.6f : 1.f);
-		BodyTemperature = FMath::Min(NormalTemperature, BodyTemperature + Warm * DeltaTime);
+		float Felt = NAClimate::FeltTemperature(this, Where, bWetFromRain);
+		if (bFurCoat) { Felt += Felt < 20.f ? 12.f : 3.f; } // Insulates in the cold; too warm in the heat.
+		if (bByFire) { Felt += 18.f; }
+		if (Character->IsSprinting()) { Felt += 5.f; }
+		if (Felt < 16.f)
+		{
+			BodyTemperature = FMath::Max(30.f, BodyTemperature - (16.f - Felt) * 0.0011f * DeltaTime);
+		}
+		else if (Felt > 33.f)
+		{
+			BodyTemperature = FMath::Min(42.f, BodyTemperature + (Felt - 33.f) * 0.0012f * DeltaTime);
+		}
+		else
+		{
+			BodyTemperature = FMath::FInterpConstantTo(BodyTemperature, NormalTemperature, DeltaTime, bByFire ? 0.25f : WarmingPerSecond);
+		}
 	}
 
 	float EnvironmentDps = 0.f;
 	if (Oxygen <= 0.f) { EnvironmentDps += DrowningDamagePerSecond; }
 	if (BodyTemperature < SevereHypothermiaTemperature) { EnvironmentDps += 1.f; }
+	if (BodyTemperature > HeatstrokeTemperature) { EnvironmentDps += 1.f; } // Heatstroke.
 	if (bBleeding) { EnvironmentDps += 0.6f; }
 	if (PoisonSeconds > 0.f) { EnvironmentDps += 0.5f; }
 	if (bInfected) { EnvironmentDps += 0.15f; }

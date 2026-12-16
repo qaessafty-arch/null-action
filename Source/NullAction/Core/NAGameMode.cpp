@@ -19,6 +19,7 @@
 #include "World/NAWaterVolume.h"
 #include "World/NAWorldEnvironment.h"
 #include "World/NATerrainManager.h"
+#include "World/NAFireSystem.h"
 #include "World/NACabin.h"
 #include "Interaction/NADoor.h"
 #include "Interaction/NALootContainer.h"
@@ -235,6 +236,7 @@ void ANAGameMode::SpawnArenaContent()
 
 	// ----- Open world beyond the arena walls (vault over a wall with Space) -----
 	World->SpawnActor<ANATerrainManager>(ANATerrainManager::StaticClass(), FTransform::Identity, Params);
+	World->SpawnActor<ANAFireSystem>(ANAFireSystem::StaticClass(), FTransform::Identity, Params); // Wildfire.
 
 	// Mirror Lake (north-west): surface at the terrain's water level.
 	{

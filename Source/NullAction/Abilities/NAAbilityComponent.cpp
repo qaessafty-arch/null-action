@@ -1,4 +1,5 @@
 #include "Abilities/NAAbilityComponent.h"
+#include "World/NAFireSystem.h"
 
 #include "Character/NAPlayerCharacter.h"
 #include "Combat/NAHealthComponent.h"
@@ -198,6 +199,10 @@ void UNAAbilityComponent::ResolveStrike()
 	Ignored.Add(Caster); // Don't strike yourself.
 	UGameplayStatics::ApplyRadialDamage(this, NAAbility::StrikeDamage, StrikeLocation, NAAbility::StrikeRadius, UDamageType::StaticClass(),
 		Ignored, Caster, Caster->GetController(), /*bDoFullDamage*/ false, ECC_Visibility);
+	if (ANAFireSystem* Fire = ANAFireSystem::Get(this))
+	{
+		Fire->Ignite(StrikeLocation); // Lightning sets dry grass alight.
+	}
 	MulticastLightning(StrikeLocation);
 }
 

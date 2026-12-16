@@ -123,6 +123,7 @@ void ANAPlayerController::NADayLength(float Minutes)                { SendAdmin(
 void ANAPlayerController::NASurvival(const FString& Level)          { SendAdmin(ENAAdminCommand::Survival, Level); }
 void ANAPlayerController::NAEvent(const FString& Which)             { SendAdmin(ENAAdminCommand::Event, Which); }
 void ANAPlayerController::NAGiveXP(int32 Amount)                    { SendAdmin(ENAAdminCommand::GiveXP, FString::FromInt(Amount)); }
+void ANAPlayerController::NAFire()                                  { SendAdmin(ENAAdminCommand::Fire); }
 
 void ANAPlayerController::NASkill(const FString& SkillName)
 {

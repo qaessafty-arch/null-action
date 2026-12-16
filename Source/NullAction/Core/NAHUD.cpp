@@ -15,6 +15,7 @@
 #include "Interaction/NAInteractable.h"
 #include "Survival/NASurvivalComponent.h"
 #include "Weapons/NAWeapon.h"
+#include "World/NAClimate.h"
 #include "World/NAWorldEnvironment.h"
 #include "World/NATerrainManager.h"
 #include "Inventory/NAInventoryComponent.h"
@@ -411,8 +412,10 @@ void ANAHUD::DrawHUD()
 		const float Hours = Environment->GetTimeOfDay();
 		const int32 Hour = FMath::FloorToInt(Hours);
 		const int32 Minute = FMath::FloorToInt((Hours - Hour) * 60.f);
-		const FString Clock = FString::Printf(TEXT("%02d:%02d   %s   %.0f C%s"), Hour, Minute,
-			ANAWorldEnvironment::WeatherName(Environment->GetWeather()), Environment->GetAmbientTemperature(),
+		const FVector Here = Player->GetActorLocation();
+		const FString Clock = FString::Printf(TEXT("%02d:%02d   %s   %.0f C (feels %.0f)   wind %.0f m/s%s"), Hour, Minute,
+			ANAWorldEnvironment::WeatherName(Environment->GetWeather()), NAClimate::AirTemperature(Player, Here),
+			NAClimate::FeltTemperature(Player, Here, Environment->GetBlendedProfile().Rain > 0.3f), NAClimate::Wind(Player).Size(),
 			Environment->IsNight() ? TEXT("   NIGHT") : TEXT(""));
 		DrawCompass(CenterX, PC ? PC->GetControlRotation().Yaw : Player->GetActorRotation().Yaw);
 		// Region name under the compass, clock and weather on the top right.
@@ -441,7 +444,7 @@ void ANAHUD::DrawHUD()
 	// ----- Help text (top-left): hidden until F1 -----
 	if (!bShowDebugOverlay)
 	{
-		DrawText(TEXT("F1  controls     NULL-ACTION dev build 2.7"), FLinearColor(1.f, 1.f, 1.f, 0.45f), 24.f, 18.f, nullptr, 0.8f);
+		DrawText(TEXT("F1  controls     NULL-ACTION dev build 2.8"), FLinearColor(1.f, 1.f, 1.f, 0.45f), 24.f, 18.f, nullptr, 0.8f);
 	}
 	else
 	{
@@ -452,7 +455,7 @@ void ANAHUD::DrawHUD()
 			DrawText(Text, Color, 24.f, Y, nullptr, 0.9f);
 			Y += 16.f;
 		};
-		Line(TEXT("NULL-ACTION  //  dev build 2.7"), Accent);
+		Line(TEXT("NULL-ACTION  //  dev build 2.8"), Accent);
 		Line(TEXT("WASD move  Mouse look  Shift sprint  Alt walk  C crouch  Space jump"), TextColor);
 		Line(TEXT("LMB fire  RMB aim  R reload  E interact  1-4 / wheel switch weapon"), TextColor);
 		Line(TEXT("Z prone  V dodge  Shift+C slide  Space at a wall: vault/climb  In water: Space up, C down"), TextColor);
@@ -646,8 +649,10 @@ void ANAHUD::DrawHUD()
 		}
 
 		const float Temperature = Survival->GetBodyTemperature();
-		const FLinearColor TempColor = Survival->IsHypothermic() ? FLinearColor(0.4f, 0.7f, 1.f) : TextColor;
-		DrawText(FString::Printf(TEXT("BODY %.1f C%s"), Temperature, Survival->IsHypothermic() ? TEXT("  (cold!)") : TEXT("")),
+		const FLinearColor TempColor = Survival->IsHypothermic() ? FLinearColor(0.4f, 0.7f, 1.f)
+			: Survival->IsOverheated() ? FLinearColor(1.f, 0.45f, 0.2f) : TextColor;
+		DrawText(FString::Printf(TEXT("BODY %.1f C%s"), Temperature, Survival->IsHypothermic() ? TEXT("  (cold!)")
+			: Survival->IsOverheated() ? TEXT("  (overheating - find shade or water)") : TEXT("")),
 			TempColor, BarX, BarY - 2.f, nullptr, 0.85f);
 
 		// Oxygen only appears when it matters.

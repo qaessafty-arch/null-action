@@ -268,6 +268,8 @@ def write_config(pack, target):
         for m in pack:
             if use in m['use']:
                 lines.append(template.replace('%s', path_of(m['mesh'])))
+    lines.append('FireMaterial="%s/Effects/M_NA_Fire.M_NA_Fire"' % ROOT)
+    lines.append('SmokeMaterial="%s/Effects/M_NA_Smoke.M_NA_Smoke"' % ROOT)
     open(target, 'w').write('\n'.join(lines) + '\n')
 
 

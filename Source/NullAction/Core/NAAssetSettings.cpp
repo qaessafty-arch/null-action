@@ -5,6 +5,7 @@
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "AssetRegistry/IAssetRegistry.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "PhysicsEngine/PhysicsAsset.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "Misc/PackageName.h"
@@ -248,7 +249,15 @@ void NAAssets::PlayLocomotion(USkeletalMeshComponent* MeshComponent, FNALocomoti
 	}
 	else if (bDead)
 	{
-		return; // No death clip: freeze where it is (the shape body falls for it).
+		// No death clip: let physics take the body (ragdoll), if the model has a physics asset.
+		if (!MeshComponent->IsSimulatingPhysics() && MeshComponent->GetPhysicsAsset())
+		{
+			MeshComponent->SetCollisionProfileName(TEXT("Ragdoll"));
+			MeshComponent->SetAllBodiesSimulatePhysics(true);
+			MeshComponent->SetSimulatePhysics(true);
+			MeshComponent->WakeAllRigidBodies();
+		}
+		return;
 	}
 	else if (bAttacking && Anims.Attack.IsValid())
 	{

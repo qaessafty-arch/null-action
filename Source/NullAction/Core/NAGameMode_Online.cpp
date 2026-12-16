@@ -27,6 +27,7 @@
 #include "Misc/Paths.h"
 #include "Weapons/NAWeaponTypes.h"
 #include "World/NAWorldEnvironment.h"
+#include "World/NAFireSystem.h"
 #include "Inventory/NAInventoryComponent.h"
 #include "Inventory/NAItems.h"
 #include "TimerManager.h"
@@ -672,6 +673,15 @@ void ANAGameMode::HandleAdminCommand(ANAPlayerController* Caller, ENAAdminComman
 		{
 			SystemMessage(Caller, TEXT("Usage: NAEvent [sighting | supply | beacon | storm]  (another event may be running)"));
 		}
+		break;
+	}
+
+	case ENAAdminCommand::Fire:
+	{
+		ANAFireSystem* Fire = ANAFireSystem::Get(this);
+		const FVector Spot = Body ? Body->GetActorLocation() + Body->GetActorForwardVector() * 1500.f : FVector::ZeroVector;
+		SystemMessage(Caller, Fire && Body && Fire->Ignite(Spot) ? TEXT("Fire started. It spreads downwind on dry ground; rain puts it out.")
+			: TEXT("Nothing caught: the ground there is wet, bare, snowy or already burnt."));
 		break;
 	}
 

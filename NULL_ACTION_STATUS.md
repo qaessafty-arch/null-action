@@ -1,6 +1,49 @@
 # NULL-ACTION — Development Status
 
-_Last updated: 2026-12-16 — v2.7: real animated animals + Sketchfab scans (136 real models). **v2.3 builds and runs on the owner's PC.** v2.4 to v2.7 are not yet built._
+_Last updated: 2026-12-16 — v2.8: 16 x 16 km seamless world with a far horizon, climate physics, ballistics, wildfire. **v2.3 builds and runs on the owner's PC.** v2.4 to v2.8 are not yet built._
+
+## v2.8: seamless bigger world, climate physics, ballistics, wildfire
+
+Status: **written, not yet compiled or tested.** The bullet model was checked numerically here, for example a rifle drops 44 cm at 300 m and drifts 10 cm in a 5 m/s crosswind. Nothing has been run in Unreal.
+
+- **Seamless world:**
+  - Far horizon: coarse 1 km terrain tiles out to about 5 km, with the real ground material, so the land no longer just stops past the detailed area.
+  - Each far tile uses the lowest height around each point, so it always sits under the detailed ground and never pokes through.
+  - Far tiles are built only in frames with no nearby chunk to build. Nearby chunks build one per frame (was two) to avoid hitches.
+  - Texture coordinates are now in world space, so textures line up across all tiles.
+- **Map:** 16 x 16 km (was 8 x 8), with wider, more wandering borders between the lands.
+- **Climate (World/NAClimate):**
+  - Wind: speed by weather (calm fog 1 m/s up to dust storm 18 m/s), with direction drifting through the day. It's the same on every machine.
+  - Local air temperature: weather and time of day, plus the land (desert days about +17 C, desert nights -7 C, peaks -5 C, forest shade), minus 6.5 C per km of altitude.
+  - Felt temperature adds wind chill, wet clothes and sunshine.
+  - Water temperature follows the air (cold mountain water).
+  - The HUD shows air temperature, felt temperature and wind.
+- **Body heat:** drifts toward a comfortable 37 C in mild conditions.
+  - It cools in the cold (wind, wet, water, altitude) and overheats in desert sun.
+  - Fur coat insulates (too warm in the heat); fires warm; sprinting heats.
+  - Above 38 C you sweat (thirst up to x2.2); heatstroke above 40 C and hypothermia below 33 C both hurt.
+- **Ground:** rain soaks it over minutes and sun, warmth and wind dry it. Wet ground turns darker and glossy.
+  - Snow settles during snowfall below freezing and melts above it, whitening grass, forest and rock (less on sand).
+  - This needs the updated terrain material (re-run the import).
+- **Ballistics:**
+  - Bullets and arrows fly a real path in 10 ms steps: muzzle speed, gravity, air drag relative to the wind (so crosswind pushes shots sideways).
+  - Each weapon is zeroed: pistol and shotgun at 25 m, rifles at 100 m, bow at 20 m.
+  - Speeds: pistol 370 m/s, rifle 880, sniper 850, shotgun 400, bow 70.
+- **Wildfire (World/NAFireSystem):**
+  - A server combustion model on a 5 m grid. Fuel depends on the land and the weather (dry grassland burns best; wet ground, snow, sand, rock and water don't).
+  - It spreads much faster downwind; patches burn about 25 s, then stay scorched for 15 minutes.
+  - Rain puts it out. Standing in it burns you (up to 12 HP/s).
+  - Lightning starts it (thunderstorm dry lightning, the Storm power). Owner command: `NAFire`.
+  - Clients draw flickering flames leaning with the wind, rising smoke and the glow of the 12 nearest fires.
+  - Grass and bushes burn away; they grow back when the area reloads.
+  - Flame and smoke materials are made by the import script.
+- **Ragdoll:** a real-model animal with no death clip (the wolf) falls by physics when it dies.
+
+Honest limits:
+- Trees don't sway in the wind and don't catch fire (only ground vegetation burns). Burnt ground isn't blackened.
+- Bullets hit instantly. The path is simulated, but a shot at 300 m doesn't arrive 0.35 s later.
+- Far tiles are coarse (32 m between points), so distant ridges look softened. There are no distant trees, only forest-coloured ground.
+- Fire and climate numbers are tuned by judgement, not measured against real data.
 
 ## v2.7: Sketchfab — real animated animals and photo-scanned nature
 

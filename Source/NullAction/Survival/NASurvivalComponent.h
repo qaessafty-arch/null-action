@@ -58,6 +58,7 @@ public:
 	UFUNCTION(BlueprintPure, Category = "NullAction|Survival") float GetOxygenFraction() const { return MaxOxygen > 0.f ? Oxygen / MaxOxygen : 0.f; }
 	UFUNCTION(BlueprintPure, Category = "NullAction|Survival") float GetBodyTemperature() const { return BodyTemperature; }
 	bool IsHypothermic() const { return BodyTemperature < HypothermiaTemperature; }
+	bool IsOverheated() const { return BodyTemperature > OverheatTemperature; }
 
 protected:
 	virtual void BeginPlay() override;
@@ -87,6 +88,9 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "NullAction|Survival|Temperature") float WarmingPerSecond = 0.05f;
 	UPROPERTY(EditDefaultsOnly, Category = "NullAction|Survival|Temperature") float HypothermiaTemperature = 35.f;
 	UPROPERTY(EditDefaultsOnly, Category = "NullAction|Survival|Temperature") float SevereHypothermiaTemperature = 33.f;
+	/** Above this you're overheating (thirst doubles); above heatstroke you take damage. Shade, water and night cool you. */
+	UPROPERTY(EditDefaultsOnly, Category = "NullAction|Survival|Temperature") float OverheatTemperature = 38.5f;
+	UPROPERTY(EditDefaultsOnly, Category = "NullAction|Survival|Temperature") float HeatstrokeTemperature = 40.f;
 
 	UPROPERTY(Replicated) float Stamina = 100.f;
 	UPROPERTY(Replicated) float Oxygen = 100.f;

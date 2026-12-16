@@ -9,6 +9,9 @@ ANAWeapon_Pistol::ANAWeapon_Pistol()
 	Stats.Damage = 24.f;
 	Stats.HeadshotMultiplier = 2.5f;
 	Stats.RangeCm = 6000.f;
+	Stats.MuzzleVelocity = 37000.f; // 370 m/s
+	Stats.DragPerSecond = 0.6f;
+	Stats.ZeroRangeCm = 2500.f;
 	Stats.HipSpreadDegrees = 2.2f;
 	Stats.AimSpreadDegrees = 0.6f;
 	Stats.RecoilPitchDegrees = 0.9f;
@@ -30,6 +33,9 @@ ANAWeapon_AssaultRifle::ANAWeapon_AssaultRifle()
 	Stats.Damage = 20.f;
 	Stats.HeadshotMultiplier = 2.2f;
 	Stats.RangeCm = 12000.f;
+	Stats.MuzzleVelocity = 88000.f; // 880 m/s
+	Stats.DragPerSecond = 0.3f;
+	Stats.ZeroRangeCm = 10000.f;
 	Stats.HipSpreadDegrees = 3.f;
 	Stats.AimSpreadDegrees = 0.8f;
 	Stats.RecoilPitchDegrees = 0.6f;
@@ -52,6 +58,9 @@ ANAWeapon_Shotgun::ANAWeapon_Shotgun()
 	Stats.PelletsPerShot = 9;
 	Stats.HeadshotMultiplier = 1.6f;
 	Stats.RangeCm = 3500.f;
+	Stats.MuzzleVelocity = 40000.f; // 400 m/s
+	Stats.DragPerSecond = 1.4f;
+	Stats.ZeroRangeCm = 2500.f;
 	Stats.HipSpreadDegrees = 7.f;
 	Stats.AimSpreadDegrees = 5.f;
 	Stats.RecoilPitchDegrees = 3.f;
@@ -75,6 +84,9 @@ ANAWeapon_SniperRifle::ANAWeapon_SniperRifle()
 	Stats.HeadshotMultiplier = 2.5f;
 	Stats.LimbMultiplier = 0.8f;
 	Stats.RangeCm = 30000.f;
+	Stats.MuzzleVelocity = 85000.f; // 850 m/s
+	Stats.DragPerSecond = 0.2f;
+	Stats.ZeroRangeCm = 10000.f;
 	Stats.HipSpreadDegrees = 8.f;
 	Stats.AimSpreadDegrees = 0.05f;
 	Stats.RecoilPitchDegrees = 4.f;
@@ -99,6 +111,9 @@ ANAWeapon_HuntingBow::ANAWeapon_HuntingBow()
 	Stats.HeadshotMultiplier = 2.5f;
 	Stats.LimbMultiplier = 0.7f;
 	Stats.RangeCm = 7000.f;
+	Stats.MuzzleVelocity = 7000.f; // 70 m/s
+	Stats.DragPerSecond = 0.15f;
+	Stats.ZeroRangeCm = 2000.f;
 	Stats.HipSpreadDegrees = 2.5f;
 	Stats.AimSpreadDegrees = 0.25f;
 	Stats.RecoilPitchDegrees = 0.4f;

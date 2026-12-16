@@ -2,6 +2,7 @@
 #include "Creatures/NACreature.h"
 #include "Creatures/NABoss.h"
 #include "Core/NAAssetSettings.h"
+#include "World/NAClimate.h"
 
 #include "NullAction.h"
 #include "Character/NACharacterBase.h"
@@ -227,6 +228,45 @@ void ANAWeapon::FireOnce()
 	}
 }
 
+namespace NABallistics
+{
+	/**
+	 * Steps a projectile through the air in 10 ms slices (up to 3 s of flight or the weapon's range):
+	 * gravity pulls it down, drag slows it relative to the moving air (so wind pushes it sideways).
+	 * The launch angle is raised so the path crosses the aim line at the zero range, like sighted-in iron.
+	 */
+	bool Fly(UWorld* World, const FVector& Start, const FVector& AimDirection, const FNAWeaponStats& Stats, const FVector& WindCmS,
+		const FCollisionQueryParams& Params, FHitResult& OutHit, FVector& OutEnd)
+	{
+		constexpr float Gravity = 980.f;
+		constexpr float Step = 0.01f;
+		const float Speed = FMath::Max(1000.f, Stats.MuzzleVelocity);
+		const float ZeroTime = Stats.ZeroRangeCm / Speed;
+		const float LiftRadians = FMath::Atan2(0.5f * Gravity * ZeroTime * ZeroTime, FMath::Max(100.f, Stats.ZeroRangeCm));
+		// Tilt the launch upwards by the lift angle (measured from the horizontal part of the aim).
+		const FVector Launch = (AimDirection + FVector(0.f, 0.f, FMath::Tan(LiftRadians) * AimDirection.Size2D())).GetSafeNormal();
+
+		FVector Position = Start;
+		FVector Velocity = Launch * Speed;
+		float Travelled = 0.f;
+		for (int32 Slice = 0; Slice < 300 && Travelled < Stats.RangeCm; ++Slice)
+		{
+			const FVector Relative = Velocity - WindCmS;
+			Velocity += (-Relative * Stats.DragPerSecond + FVector(0.f, 0.f, -Gravity)) * Step;
+			const FVector Next = Position + Velocity * Step;
+			if (World->LineTraceSingleByChannel(OutHit, Position, Next, NA_TRACE_WEAPON, Params))
+			{
+				OutEnd = OutHit.ImpactPoint;
+				return true;
+			}
+			Travelled += FVector::Dist(Position, Next);
+			Position = Next;
+		}
+		OutEnd = Position;
+		return false;
+	}
+}
+
 void ANAWeapon::ServerFire_Implementation(FVector_NetQuantize ViewLocation, FVector_NetQuantizeNormal ViewDirection)
 {
 	ExecuteShotOnServer(ViewLocation, ViewDirection);
@@ -298,11 +338,13 @@ void ANAWeapon::ExecuteShotOnServer(const FVector& ViewLocation, const FVector& 
 			Target = ViewHit.ImpactPoint;
 		}
 
-		// Second trace from the character's eyes: you can only hit what your body can actually see.
+		// The bullet's real flight from the character's eyes (you can only hit what your body can see):
+		// gravity drop, air drag and wind drift, with the sights zeroed at the weapon's zero range.
 		const FVector ToTarget = (Target - Eye).GetSafeNormal();
 		FHitResult Hit;
-		const bool bHit = World->LineTraceSingleByChannel(Hit, Eye, Target + ToTarget * 10.f, NA_TRACE_WEAPON, Params);
-		Ends.Add(bHit ? FVector(Hit.ImpactPoint) : Target);
+		FVector PathEnd = Target;
+		const bool bHit = NABallistics::Fly(World, Eye, ToTarget, Stats, NAClimate::Wind(this) * 100.f, Params, Hit, PathEnd);
+		Ends.Add(bHit ? FVector(Hit.ImpactPoint) : PathEnd);
 
 		if (!bHit || !Hit.GetActor())
 		{
