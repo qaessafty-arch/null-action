@@ -58,8 +58,8 @@ ANACharacterBase::ANACharacterBase(const FObjectInitializer& ObjectInitializer)
 	// Keep bones updated on the server too, so server-side hit detection sees real poses.
 	GetMesh()->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
 
-	BodyMesh = TSoftObjectPtr<USkeletalMesh>(FSoftObjectPath(TEXT("/Game/Characters/Mannequins/Meshes/SKM_Manny.SKM_Manny")));
-	BodyAnimClass = TSoftClassPtr<UAnimInstance>(FSoftObjectPath(TEXT("/Game/Characters/Mannequins/Animations/ABP_Manny.ABP_Manny_C")));
+	BodyMesh = TSoftObjectPtr<USkeletalMesh>(FSoftObjectPath(TEXT("/Game/NullAction/Characters/Standing_Jump_Running_To_Run_Forward.Standing_Jump_Running_To_Run_Forward")));
+	BodyAnimClass = TSoftClassPtr<UAnimInstance>(FSoftObjectPath(TEXT("/Game/NullAction/Characters/ABP_NullAction.ABP_NullAction_C")));
 
 	BuildFallbackHumanoid();
 	UpdateFallbackBodyHeight();
@@ -720,6 +720,7 @@ void ANACharacterBase::ResolveAppearance()
 	if (!AssetExists(BodyMesh.ToSoftObjectPath()))
 	{
 		static const TCHAR* MeshCandidates[] = {
+			TEXT("/Game/NullAction/Characters/Standing_Jump_Running_To_Run_Forward.Standing_Jump_Running_To_Run_Forward"),
 			TEXT("/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple"),
 			TEXT("/Game/Characters/Mannequins/Meshes/SKM_Manny.SKM_Manny"),
 			TEXT("/Game/Characters/Mannequins/Meshes/SKM_Quinn_Simple.SKM_Quinn_Simple"),
@@ -737,6 +738,7 @@ void ANACharacterBase::ResolveAppearance()
 	if (!AssetExists(BodyAnimClass.ToSoftObjectPath()))
 	{
 		static const TCHAR* AnimCandidates[] = {
+			TEXT("/Game/NullAction/Characters/ABP_NullAction.ABP_NullAction_C"),
 			TEXT("/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed.ABP_Unarmed_C"),
 			TEXT("/Game/Characters/Mannequins/Animations/ABP_Manny.ABP_Manny_C"),
 			TEXT("/Game/Characters/Mannequins/Animations/ABP_Quinn.ABP_Quinn_C"),
