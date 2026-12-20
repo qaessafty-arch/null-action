@@ -345,9 +345,20 @@ def build_effect_materials():
     for name, additive, colour, strength, opacity in [("M_NA_Fire", True, (1.0, 0.36, 0.05), 9.0, None),
                                                     ("M_NA_Smoke", False, (0.07, 0.07, 0.07), 1.0, 0.32)]:
         path = folder + "/" + name
+        mat = None
         if assets.does_asset_exist(path):
-            assets.delete_asset(path)
-        mat = tools.create_asset(name, folder, unreal.Material, unreal.MaterialFactoryNew())
+            # Reuse in place: deleting first leaves references broken, and create_asset can then return None.
+            existing = assets.load_asset(path)
+            if existing and hasattr(mel, "delete_all_material_expressions"):
+                mel.delete_all_material_expressions(existing)
+                mat = existing
+            else:
+                assets.delete_asset(path)
+        if mat is None:
+            mat = tools.create_asset(name, folder, unreal.Material, unreal.MaterialFactoryNew())
+        if mat is None:
+            unreal.log_error("[NULL-ACTION import] Could not create " + path + "; skipped.")
+            continue
         mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_ADDITIVE if additive else unreal.BlendMode.BLEND_TRANSLUCENT)
         mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
         mat.set_editor_property("two_sided", True)
