@@ -209,11 +209,13 @@ def build_terrain_material():
     run_import([os.path.join(tex_dir, f) for f in sorted(os.listdir(tex_dir)) if f.lower().endswith((".jpg", ".png"))], folder)
 
     layers = {}
-    # Three ground layers only: the engine allows 16 texture samplers per material, and five
-    # layers (15 textures) plus the macro sample went over that limit and broke the material.
-    for key, stem in [("grass", "aerial_grass_rock"), ("rock", "aerial_rocks_02"), ("forest", "forrest_ground_01")]:
-        color_stem = stem + "_diff_2k"
-        layers[key] = (texture(folder, color_stem, "color"), texture(folder, stem + "_nor_dx_2k", "normal"), texture(folder, stem + "_rough_2k", "mask"))
+    # Five ground layers, three textures each = 15 samplers. The engine allows 16 per material, so the
+    # large-scale brightness sample was dropped to make room for sand and snow.
+    # (key, stem, colour suffix)
+    for key, stem, colour_suffix in [("grass", "aerial_grass_rock", "_diff_2k"), ("rock", "aerial_rocks_02", "_diff_2k"),
+                                     ("forest", "forrest_ground_01", "_diff_2k"), ("sand", "aerial_sand", "_diff_2k"),
+                                     ("snow", "snow_field_aerial", "_col_2k")]:
+        layers[key] = (texture(folder, stem + colour_suffix, "color"), texture(folder, stem + "_nor_dx_2k", "normal"), texture(folder, stem + "_rough_2k", "mask"))
     if not all(all(layer) for layer in layers.values()):
         missing = [key for key, layer in layers.items() if not all(layer)]
         unreal.log_error("[NULL-ACTION import] Terrain textures did not import (layers: %s); material skipped." % ", ".join(missing))
@@ -257,46 +259,44 @@ def build_terrain_material():
         link(alpha, "", expr, "Alpha")
         return expr
 
-    # UVs from the generated ground are world / 4 m. Each layer gets its own tiling; a large-scale
-    # copy of the grass breaks up visible repetition.
+    # UVs from the generated ground are world / 4 m. Each layer gets its own tiling.
     coords = node(unreal.MaterialExpressionTextureCoordinate, -2200, 0)
-    tiling = {"grass": 1.5, "rock": 0.75, "forest": 2.0}
+    tiling = {"grass": 1.5, "rock": 0.75, "forest": 2.0, "sand": 1.0, "snow": 1.0}
     samples = {}
     y = -1400
-    for key in ["grass", "forest", "rock"]:
+    for key in ["grass", "forest", "rock", "sand", "snow"]:
         uv = node(unreal.MaterialExpressionMultiply, -1900, y, const_b=tiling[key])
         link(coords, "", uv, "A")
         col, nor, rgh = layers[key]
         samples[key] = (sample(col, uv, "color", -1600, y), sample(nor, uv, "normal", -1600, y + 220), sample(rgh, uv, "mask", -1600, y + 440))
         y += 700
-    uv_macro = node(unreal.MaterialExpressionMultiply, -1900, y, const_b=0.09)
-    link(coords, "", uv_macro, "A")
-    macro = sample(layers["grass"][0], uv_macro, "color", -1600, y)
 
     def param(name, x, y):
         return node(unreal.MaterialExpressionScalarParameter, x, y, parameter_name=name, default_value=0.0)
     forest_amount = param("ForestAmount", -1300, y + 300)
     rock_amount = param("RockAmount", -1300, y + 500)
+    sand_amount = param("SandAmount", -1300, y + 700)
+    snow_amount = param("SnowAmount", -1300, y + 900)
     tint = node(unreal.MaterialExpressionVectorParameter, -200, -1600, parameter_name="Tint", default_value=unreal.LinearColor(1, 1, 1, 1))
 
     # Steep ground shows rock whatever the surface type: (0.9 - normal.z) * 8, clamped.
-    normal_ws = node(unreal.MaterialExpressionVertexNormalWS, -1300, y + 800)
-    up = node(unreal.MaterialExpressionComponentMask, -1100, y + 800, r=False, g=False, b=True, a=False)
+    normal_ws = node(unreal.MaterialExpressionVertexNormalWS, -1300, y + 1100)
+    up = node(unreal.MaterialExpressionComponentMask, -1100, y + 1100, r=False, g=False, b=True, a=False)
     link(normal_ws, "", up, "")
-    flat = node(unreal.MaterialExpressionOneMinus, -950, y + 800)
+    flat = node(unreal.MaterialExpressionOneMinus, -950, y + 1100)
     link(up, "", flat, "")
-    slope_shift = node(unreal.MaterialExpressionSubtract, -800, y + 800, const_b=0.1)
+    slope_shift = node(unreal.MaterialExpressionSubtract, -800, y + 1100, const_b=0.1)
     link(flat, "", slope_shift, "A")
-    slope_scale = node(unreal.MaterialExpressionMultiply, -650, y + 800, const_b=8.0)
+    slope_scale = node(unreal.MaterialExpressionMultiply, -650, y + 1100, const_b=8.0)
     link(slope_shift, "", slope_scale, "A")
-    slope = node(unreal.MaterialExpressionSaturate, -500, y + 800)
+    slope = node(unreal.MaterialExpressionSaturate, -500, y + 1100)
     link(slope_scale, "", slope, "")
     rock_mask = node(unreal.MaterialExpressionMax, -350, y + 600)
     link(rock_amount, "", rock_mask, "A")
     link(slope, "", rock_mask, "B")
 
-    # Stack the layers: grass -> forest floor -> rock, for colour, normal and roughness.
-    order = [("forest", forest_amount), ("rock", rock_mask)]
+    # Stack the layers in order: grass -> forest floor -> rock -> sand -> snow (snow on top).
+    order = [("forest", forest_amount), ("rock", rock_mask), ("sand", sand_amount), ("snow", snow_amount)]
     outs = ["RGB", "RGB", "R"]
     results = []
     for channel in range(3):
@@ -308,16 +308,10 @@ def build_terrain_material():
             x += 200
         results.append(current)
 
-    # Large-scale brightness variation (not on snow), then the surface tint.
-    vary = node(unreal.MaterialExpressionLinearInterpolate, -300, -1400, const_a=0.8, const_b=1.15)
-    link(macro, "G", vary, "Alpha")
-    varied = node(unreal.MaterialExpressionMultiply, -100, -1300)
-    link(results[0], "", varied, "A")
-    link(vary, "", varied, "B")
+    # Surface tint, then wetness: wet ground is darker and glossier (the game sets Wetness from the weather).
     tinted = node(unreal.MaterialExpressionMultiply, 100, -1300)
-    link(varied, "", tinted, "A")
+    link(results[0], "", tinted, "A")
     link(tint, "", tinted, "B")
-    # Rain: wet ground is darker and glossier (the game sets Wetness from the weather).
     wetness = param("Wetness", 100, -1100)
     wet_dark = node(unreal.MaterialExpressionLinearInterpolate, 300, -1200, const_a=1.0, const_b=0.55)
     link(wetness, "", wet_dark, "Alpha")
