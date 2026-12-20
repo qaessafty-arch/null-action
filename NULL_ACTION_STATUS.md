@@ -2,6 +2,20 @@
 
 _Last updated: 2026-12-16 — v2.8: 16 x 16 km seamless world with a far horizon, climate physics, ballistics, wildfire. **v2.3 builds and runs on the owner's PC.** v2.4 to v2.8 are not yet built._
 
+## Latest (2026-12-20): character, terrain and foliage fixes
+
+- **Terrain:** Magenta ground fixed by reusing `M_NA_Terrain` instead of deleting it on import (`0594b58`). The ground shows grass in the owner's latest screenshot.
+- **Fire and smoke:** Materials are reused in place, and the import skips cleanly if creation fails (`fb88d9a`). **Not tested in Unreal yet.**
+- **Foliage:** Leaf textures brightened in 65 tree, bush, fern and grass models (zip `NullAction_RealAssets_v5_foliage.zip`). Re-import with Overwrite. **Not tested in Unreal yet.**
+- **Character:** Mixamo X Bot mesh and Walking, Running and Jump animations imported to `Content/NullAction/Characters` on one skeleton. Code now points at them (`cff5144`), with the Mannequin paths kept as fallbacks. Credits in `ASSET_LICENSES.md`.
+- **Not built:** The C++ change has not been compiled. Build in Visual Studio before testing.
+
+**Open:**
+1. `ABP_NullAction` (animation blueprint) may be missing after an editor crash. Recreate it: Walking into Result, then Compile and Save.
+2. Idle animation not yet imported. The character has no standing pose.
+3. Sand and snow terrain layers are still removed (16-sampler limit).
+4. Test the in-game character and foliage after a build.
+
 ## v2.8: seamless bigger world, climate physics, ballistics, wildfire
 
 Status: **written, not yet compiled or tested.** The bullet model was checked numerically here, for example a rifle drops 44 cm at 300 m and drifts 10 cm in a 5 m/s crosswind. Nothing has been run in Unreal.

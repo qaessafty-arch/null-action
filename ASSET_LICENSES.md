@@ -115,6 +115,17 @@ How the models were repackaged for Unreal:
 
 Terrain textures: [aerial_grass_rock](https://polyhaven.com/a/aerial_grass_rock), [aerial_rocks_02](https://polyhaven.com/a/aerial_rocks_02), [forrest_ground_01](https://polyhaven.com/a/forrest_ground_01), [aerial_sand](https://polyhaven.com/a/aerial_sand), [snow_field_aerial](https://polyhaven.com/a/snow_field_aerial).
 
+## Mixamo (Adobe): player character and animations
+
+Downloaded by the owner from mixamo.com with a free Adobe account. Mixamo's terms allow these files to be used in a game. Adobe's terms are the source of truth, so check https://www.mixamo.com before any commercial release.
+
+| In the game | Original | Licence | Source |
+|---|---|---|---|
+| Player body mesh `Standing_Jump_Running_To_Run_Forward` (X Bot character) | Mixamo "X Bot" | Mixamo / Adobe free licence | https://www.mixamo.com |
+| Animations: Walking, Running_1, Standing_Jump_Running_To_Run_Forward | Mixamo | Mixamo / Adobe free licence | https://www.mixamo.com |
+
+Both sets use the same Mixamo skeleton (`mixamorig:` bones). Files live in `Content/NullAction/Characters`.
+
 ## Engine content
 
 Stand-in shapes and materials come from Unreal Engine's `/Engine/BasicShapes` and are used under the Unreal Engine EULA. The optional Third Person mannequin is Epic content under the same EULA.
