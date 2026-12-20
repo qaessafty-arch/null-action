@@ -220,9 +220,18 @@ def build_terrain_material():
         return False
 
     path = folder + "/M_NA_Terrain"
+    mat = None
     if assets.does_asset_exist(path):
-        assets.delete_asset(path)
-    mat = tools.create_asset("M_NA_Terrain", folder, unreal.Material, unreal.MaterialFactoryNew())
+        # Reuse the existing material and clear its graph. Deleting and recreating it leaves every
+        # reference to the old asset broken, which shows up in the editor as magenta ground.
+        existing = assets.load_asset(path)
+        if existing and hasattr(mel, "delete_all_material_expressions"):
+            mel.delete_all_material_expressions(existing)
+            mat = existing
+        else:
+            assets.delete_asset(path)
+    if mat is None:
+        mat = tools.create_asset("M_NA_Terrain", folder, unreal.Material, unreal.MaterialFactoryNew())
 
     def node(cls, x, y, **props):
         expr = mel.create_material_expression(mat, cls, x, y)
