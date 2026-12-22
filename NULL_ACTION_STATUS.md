@@ -2,19 +2,28 @@
 
 _Last updated: 2026-12-16 — v2.8: 16 x 16 km seamless world with a far horizon, climate physics, ballistics, wildfire. **v2.3 builds and runs on the owner's PC.** v2.4 to v2.8 are not yet built._
 
-## Latest (2026-12-20): character, terrain and foliage fixes
+## Latest (2026-12-22): materials, animation switching, help key
 
-- **Terrain:** Magenta ground fixed by reusing `M_NA_Terrain` instead of deleting it on import (`0594b58`). The ground shows grass in the owner's latest screenshot.
-- **Fire and smoke:** Materials are reused in place, and the import skips cleanly if creation fails (`fb88d9a`). **Not tested in Unreal yet.**
-- **Foliage:** Leaf textures brightened in 65 tree, bush, fern and grass models (zip `NullAction_RealAssets_v5_foliage.zip`). Re-import with Overwrite. **Not tested in Unreal yet.**
-- **Character:** Mixamo X Bot mesh and Walking, Running and Jump animations imported to `Content/NullAction/Characters` on one skeleton. Code now points at them (`cff5144`), with the Mannequin paths kept as fallbacks. Credits in `ASSET_LICENSES.md`.
-- **Not built:** The C++ change has not been compiled. Build in Visual Studio before testing.
+Status: **written, not yet compiled or run in Unreal.** What was checked here is stated per item.
+
+- **Grey trees and rocks:** screenshots show Unreal's default checker material, so the imported materials are not being used in the world. Likely causes: missing usage flags for instanced/Nanite meshes, or virtual textures in ordinary texture slots. The exact cause is not proven.
+  - `Scripts/FixMaterials.py` builds two project-owned materials (solid, cut-out) with the flags on, takes the pictures from the `.glb` files as ordinary textures, and assigns them. No model re-import needed. `ImportRealAssets.py` also runs it.
+  - Checked: dry run on the real pack with a stand-in for Unreal, 124 of 124 world meshes matched.
+  - The earlier brightened foliage zip (`v5_foliage`) was based on a wrong diagnosis and is not needed.
+  - `FixFoliage.py` no longer edits and saves engine materials.
+- **Animation:** the character stands, walks, runs and jumps from code, using the clips beside the mesh in `Content/NullAction/Characters`. `ABP_NullAction` is no longer used.
+  - Walking and Running from Mixamo travel forward (1.9 m and 3.8 m per loop), so the hips are locked in place.
+  - Checked: the switching logic was compiled and run with stand-in classes. Clips change without blending.
+- **Weapon in hand:** works with the Mixamo right hand; the barrel is kept pointing forward. The grip is estimated and may need a small adjustment.
+- **Help key:** now L. F1-F3 change the editor's view while playing. The purple and cyan "magenta ground" was probably F1's wireframe view, not a material fault.
+- **Terrain:** sand and snow layers are back (`acaa310`), 15 of 16 samplers used. The owner ran the script; result not reported yet.
+- **Fire and smoke:** materials are reused in place, with the instancing flag set.
+- **Reaper model** (Soul Harvester): not usable yet. 1.13 million triangles, no skeleton, no animations. It needs reducing to about 20-50k triangles and rigging (Mixamo auto-rigger).
 
 **Open:**
-1. `ABP_NullAction` (animation blueprint) may be missing after an editor crash. Recreate it: Walking into Result, then Compile and Save.
-2. Idle animation not yet imported. The character has no standing pose.
-3. Sand and snow terrain layers are still removed (16-sampler limit).
-4. Test the in-game character and foliage after a build.
+1. Build, run `FixMaterials.py`, and check trees, character and weapon in the game.
+2. Import a Mixamo Idle clip (without skin, same skeleton). Until then the character holds a still pose.
+3. No clips yet for crouch, prone, riding, swimming or aiming.
 
 ## v2.8: seamless bigger world, climate physics, ballistics, wildfire
 

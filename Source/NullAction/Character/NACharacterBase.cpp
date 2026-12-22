@@ -26,6 +26,20 @@ namespace NACharacter
 	constexpr float ShapeSize = 100.f;
 	constexpr float CapsuleRadius = 35.f;
 	constexpr float CapsuleHalfHeight = 90.f;
+
+	/** A Mixamo bone by its plain name: Unreal may keep, change or drop the "mixamorig:" prefix on import. */
+	FName FindBone(const USkeletalMeshComponent* MeshComp, const TCHAR* PlainName)
+	{
+		for (const TCHAR* Prefix : { TEXT(""), TEXT("mixamorig:"), TEXT("mixamorig_") })
+		{
+			const FName Candidate(*(FString(Prefix) + PlainName));
+			if (MeshComp->DoesSocketExist(Candidate))
+			{
+				return Candidate;
+			}
+		}
+		return NAME_None;
+	}
 }
 
 ANACharacterBase::ANACharacterBase(const FObjectInitializer& ObjectInitializer)
@@ -625,6 +639,17 @@ void ANACharacterBase::AttachWeapon(ANAWeapon* Weapon)
 	{
 		Weapon->AttachToComponent(MeshComp, FAttachmentTransformRules::SnapToTargetNotIncludingScale, HandSocket);
 	}
+	else if (const FName MixamoHand = HasRealBody() ? NACharacter::FindBone(MeshComp, TEXT("RightHand")) : FName(NAME_None); MixamoHand != NAME_None)
+	{
+		// The hand bone starts at the wrist: slide the grip into the palm. AnimateRealBody keeps the barrel forward.
+		bHoldGunForward = true;
+		Weapon->AttachToComponent(MeshComp, FAttachmentTransformRules::SnapToTargetNotIncludingScale, MixamoHand);
+		const FName Knuckle = NACharacter::FindBone(MeshComp, TEXT("RightHandMiddle1"));
+		if (Knuckle != NAME_None)
+		{
+			Weapon->SetActorRelativeLocation(MeshComp->GetSocketTransform(Knuckle, RTS_ParentBoneSpace).GetLocation() * 0.7f);
+		}
+	}
 	else
 	{
 		// Stand-in body: hold the gun at the right side, chest height, pointing forward.
@@ -761,7 +786,22 @@ void ANACharacterBase::ResolveAppearance()
 		}
 	}
 
-	if (MeshComp->GetSkeletalMeshAsset() && !MeshComp->GetAnimInstance() && AssetExists(BodyAnimClass.ToSoftObjectPath()))
+	// Clips imported beside our own character mesh (Walking, Running, Idle, a jump): switch between them in code.
+	if (!bUseBodyClips && MeshComp->GetSkeletalMeshAsset() && !MeshComp->GetAnimInstance()
+		&& MeshComp->GetSkeletalMeshAsset()->GetPathName().StartsWith(TEXT("/Game/NullAction/")))
+	{
+		NAAssets::FindLocomotionAnims(MeshComp->GetSkeletalMeshAsset(), BodyClips);
+		if (BodyClips.Walk.IsValid() || BodyClips.Run.IsValid())
+		{
+			bUseBodyClips = true;
+			NAAssets::LockClipsInPlace(BodyClips);
+			UE_LOG(LogNullAction, Log, TEXT("%s: animation clips: idle %s, walk %s, run %s, jump %s"), *GetName(),
+				BodyClips.bRealIdle ? *GetNameSafe(BodyClips.Idle.Get()) : TEXT("(none, holding a still pose)"),
+				*GetNameSafe(BodyClips.Walk.Get()), *GetNameSafe(BodyClips.Run.Get()), *GetNameSafe(BodyClips.Jump.Get()));
+		}
+	}
+
+	if (!bUseBodyClips && MeshComp->GetSkeletalMeshAsset() && !MeshComp->GetAnimInstance() && AssetExists(BodyAnimClass.ToSoftObjectPath()))
 	{
 		if (UClass* AnimClass = BodyAnimClass.LoadSynchronous())
 		{

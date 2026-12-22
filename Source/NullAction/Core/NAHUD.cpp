@@ -441,10 +441,10 @@ void ANAHUD::DrawHUD()
 		}
 	}
 
-	// ----- Help text (top-left): hidden until F1 -----
+	// ----- Help text (top-left): hidden until L -----
 	if (!bShowDebugOverlay)
 	{
-		DrawText(TEXT("F1  controls     NULL-ACTION dev build 2.8"), FLinearColor(1.f, 1.f, 1.f, 0.45f), 24.f, 18.f, nullptr, 0.8f);
+		DrawText(TEXT("L  controls     NULL-ACTION dev build 2.8"), FLinearColor(1.f, 1.f, 1.f, 0.45f), 24.f, 18.f, nullptr, 0.8f);
 	}
 	else
 	{

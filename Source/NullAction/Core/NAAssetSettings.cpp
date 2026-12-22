@@ -173,6 +173,7 @@ void NAAssets::FindLocomotionAnims(const USkeletalMesh* Mesh, FNALocomotionAnims
 		{ &Out.Idle,   { TEXT("idle"), TEXT("ilde"), TEXT("breath"), TEXT("eat"), nullptr }, MAX_int32 },
 		{ &Out.Walk,   { TEXT("walk"), nullptr }, MAX_int32 },
 		{ &Out.Run,    { TEXT("run"), TEXT("gallop"), TEXT("sprint"), TEXT("trot"), nullptr }, MAX_int32 },
+		{ &Out.Jump,   { TEXT("standing_jump"), TEXT("jump"), nullptr }, MAX_int32 },
 		{ &Out.Attack, { TEXT("attack"), TEXT("bite"), TEXT("charge"), nullptr }, MAX_int32 },
 		{ &Out.Death,  { TEXT("death"), TEXT("die"), TEXT("dead"), nullptr }, MAX_int32 },
 	};
@@ -226,6 +227,7 @@ void NAAssets::FindLocomotionAnims(const USkeletalMesh* Mesh, FNALocomotionAnims
 			}
 		}
 	}
+	Out.bRealIdle = Out.Idle.IsValid();
 	if (!Out.Idle.IsValid() && AnyClip)
 	{
 		Out.Idle = AnyClip; // A model with one clip (e.g. a flying loop) just plays it.
@@ -285,6 +287,97 @@ void NAAssets::PlayLocomotion(USkeletalMeshComponent* MeshComponent, FNALocomoti
 	{
 		MeshComponent->PlayAnimation(Want, bLoop);
 		Anims.Playing = Want;
+	}
+	MeshComponent->SetPlayRate(Rate);
+}
+
+void NAAssets::LockClipsInPlace(FNALocomotionAnims& Anims)
+{
+	for (const TWeakObjectPtr<UAnimSequence>& Clip : { Anims.Idle, Anims.Walk, Anims.Run, Anims.Jump })
+	{
+		if (UAnimSequence* Sequence = Clip.Get())
+		{
+			Sequence->bForceRootLock = true;
+			Sequence->RootMotionRootLock = ERootMotionRootLock::AnimFirstFrame;
+		}
+	}
+}
+
+void NAAssets::PlayHumanLocomotion(USkeletalMeshComponent* MeshComponent, FNALocomotionAnims& Anims, float ForwardSpeed, bool bInAir)
+{
+	if (!MeshComponent || (!Anims.Walk.IsValid() && !Anims.Run.IsValid()))
+	{
+		return;
+	}
+	// How fast the Mixamo Walking and Running clips travel (measured from the files), so feet match the ground.
+	constexpr float WalkClipSpeed = 186.f;
+	constexpr float RunClipSpeed = 595.f;
+	// The upright, feet-together moment of the Walking clip; and the airborne part of the running jump clip.
+	constexpr float StillPoint = 0.525f;
+	constexpr float JumpStart = 0.22f;
+	constexpr float JumpHold = 0.42f;
+
+	enum EState { Still, Idle, Walk, Run, Jump = HumanJumpState };
+	const float Speed = FMath::Abs(ForwardSpeed);
+	// A little hysteresis, so a speed near the border doesn't flicker between walk and run.
+	const float RunFrom = Anims.HumanState == Run ? 240.f : 290.f;
+
+	int32 State = Anims.bRealIdle ? Idle : Still;
+	UAnimSequence* Clip = nullptr;
+	float Rate = 1.f;
+	if (bInAir && Anims.Jump.IsValid())
+	{
+		State = Jump;
+		Clip = Anims.Jump.Get();
+	}
+	else if (Speed > 20.f && Anims.Run.IsValid() && (Speed > RunFrom || !Anims.Walk.IsValid()))
+	{
+		State = Run;
+		Clip = Anims.Run.Get();
+		Rate = FMath::Clamp(Speed / RunClipSpeed, 0.6f, 1.5f);
+	}
+	else if (Speed > 20.f)
+	{
+		State = Walk;
+		Clip = Anims.Walk.Get();
+		Rate = FMath::Clamp(Speed / WalkClipSpeed, 0.5f, 1.6f);
+	}
+	else if (State == Idle)
+	{
+		Clip = Anims.Idle.Get();
+	}
+	else
+	{
+		Clip = Anims.Walk.IsValid() ? Anims.Walk.Get() : Anims.Run.Get();
+		Rate = 0.f;
+	}
+	if (!Clip)
+	{
+		return;
+	}
+	if (ForwardSpeed < 0.f && (State == Walk || State == Run))
+	{
+		Rate = -Rate; // Stepping backwards: play the steps in reverse.
+	}
+
+	const float Length = Clip->GetPlayLength();
+	if (Anims.HumanState != State || Anims.Playing.Get() != Clip || MeshComponent->GetAnimationMode() != EAnimationMode::AnimationSingleNode)
+	{
+		MeshComponent->PlayAnimation(Clip, State != Jump);
+		if (State == Still)
+		{
+			MeshComponent->SetPosition(Length * StillPoint, false);
+		}
+		else if (State == Jump)
+		{
+			MeshComponent->SetPosition(Length * JumpStart, false);
+		}
+		Anims.HumanState = State;
+		Anims.Playing = Clip;
+	}
+	if (State == Jump && MeshComponent->GetPosition() >= Length * JumpHold)
+	{
+		Rate = 0.f; // Hold the mid-air pose until landing, however long the fall.
 	}
 	MeshComponent->SetPlayRate(Rate);
 }

@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
+#include "Core/NAAssetSettings.h"
 #include "NACharacterBase.generated.h"
 
 class UStaticMeshComponent;
@@ -299,6 +300,14 @@ private:
 	void ApplyFallbackColors();
 	void SetFallbackVisible(bool bVisible);
 	float FallbackWalkPhase = 0.f;
+
+	/** Real body without an Animation Blueprint: clips found beside the mesh, switched in code. */
+	void AnimateRealBody(float DeltaSeconds);
+	FNALocomotionAnims BodyClips;
+	bool bUseBodyClips = false;
+	/** Mixamo-style hand: the gun sits in the palm but is kept pointing where the body faces. */
+	bool bHoldGunForward = false;
+	float AirSeconds = 0.f;
 	bool bMountedPose = false;
 	void UpdateRotationMode();
 	void AttachWeapon(ANAWeapon* Weapon);

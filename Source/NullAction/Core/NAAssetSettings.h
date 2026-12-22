@@ -37,18 +37,23 @@ struct FNAModelSlot
 	bool IsSet() const { return !Mesh.IsNull(); }
 };
 
-/** Animation clips found next to an imported animal model (by name: idle, walk, run, attack, death). */
+/** Animation clips found next to an imported model (by name: idle, walk, run, jump, attack, death). */
 struct FNALocomotionAnims
 {
 	TWeakObjectPtr<class UAnimSequence> Idle;
 	TWeakObjectPtr<class UAnimSequence> Walk;
 	TWeakObjectPtr<class UAnimSequence> Run;
+	TWeakObjectPtr<class UAnimSequence> Jump;   // Only used by people (PlayHumanLocomotion).
 	TWeakObjectPtr<class UAnimSequence> Attack;
 	TWeakObjectPtr<class UAnimSequence> Death;
 	/** Hard references so the clips stay loaded while the animal lives. */
 	TArray<TStrongObjectPtr<UObject>> Keep;
 	/** The clip currently playing (so it's only restarted when the state changes). */
 	TWeakObjectPtr<class UAnimSequence> Playing;
+	/** False when Idle is only a stand-in because the folder has no real idle clip. */
+	bool bRealIdle = false;
+	/** What PlayHumanLocomotion is showing now (-1 = nothing yet). */
+	int32 HumanState = -1;
 	bool IsValid() const { return Idle.IsValid() || Walk.IsValid() || Run.IsValid(); }
 };
 
@@ -197,7 +202,7 @@ namespace NAAssets
 	 */
 	NULLACTION_API bool ApplyModel(const FNAModelSlot& Slot, class USkeletalMeshComponent* MeshComponent, float CapsuleHalfHeight);
 
-	/** Finds idle/walk/run/attack/death clips for the mesh's skeleton in the mesh's folder (works in packaged games). */
+	/** Finds idle/walk/run/jump/attack/death clips for the mesh's skeleton in the mesh's folder (works in packaged games). */
 	NULLACTION_API void FindLocomotionAnims(const class USkeletalMesh* Mesh, FNALocomotionAnims& Out);
 
 	/**
@@ -206,6 +211,19 @@ namespace NAAssets
 	 */
 	NULLACTION_API void PlayLocomotion(class USkeletalMeshComponent* MeshComponent, FNALocomotionAnims& Anims,
 		float Speed, float WalkSpeed, float RunSpeed, bool bAttacking, bool bDead);
+
+	/** Value of FNALocomotionAnims::HumanState while the jump clip is showing. */
+	inline constexpr int32 HumanJumpState = 4;
+
+	/** Mixamo clips carry the body forward and would snap back every loop: lock the hips so the game does the moving. */
+	NULLACTION_API void LockClipsInPlace(FNALocomotionAnims& Anims);
+
+	/**
+	 * Stand, walk, run and jump for a person with no Animation Blueprint. ForwardSpeed is ground speed in cm/s,
+	 * negative when stepping backwards. Without an idle clip the body holds the most upright frame of the walk.
+	 */
+	NULLACTION_API void PlayHumanLocomotion(class USkeletalMeshComponent* MeshComponent, FNALocomotionAnims& Anims,
+		float ForwardSpeed, bool bInAir);
 
 	/** Loads a soft static mesh if it exists in the project, else null. */
 	NULLACTION_API UStaticMesh* LoadStatic(const TSoftObjectPtr<UStaticMesh>& Path);

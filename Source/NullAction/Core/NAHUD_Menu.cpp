@@ -333,7 +333,7 @@ void ANAHUD::DrawMenu(ANAPlayerController* PC, float ScreenW, float ScreenH)
 			TEXT("# Mounts"),
 			TEXT("E ride   Shift gallop/boost   Space jump/take off/climb   C dive   E dismount/land   H whistle"),
 			TEXT("# Other"),
-			TEXT("Tab scoreboard   F1 controls overlay   Esc or P pause   ~ console (chat & commands)") },
+			TEXT("Tab scoreboard   L controls overlay   Esc or P pause   ~ console (chat & commands)") },
 			RightX + 20.f, ScreenH * 0.12f + 20.f, 26.f, 0.85f);
 		break;
 	}

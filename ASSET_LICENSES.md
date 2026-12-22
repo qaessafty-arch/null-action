@@ -29,6 +29,7 @@ How the models were repackaged for Unreal:
 | SK_Oak_A, SK_Oak_B, SK_Oak_C | "Mighty Oak Trees" by **Jagobo** | CC Attribution | https://sketchfab.com/3d-models/mighty-oak-trees-4f6ab5594a8a415aba3f958682b9ced5 |
 | SK_ScotsPine | "HIGH QUALITY TREE 3/6" by **evan4129** | CC Attribution | https://sketchfab.com/3d-models/high-quality-tree-36-53623598e75844b696abf2b94566afa5 |
 | (not yet in the game: candidate player character, unrigged) | "Dark_Hooded_Rogue" by **SagePeeker** | CC Attribution (CC BY 4.0) | https://sketchfab.com/3d-models/dark-hooded-rogue-7dfc2cee5b334ad082e03dcff0209f53 |
+| (not yet in the game: candidate player character, unrigged) | "SOUL HARVESTER // The Twin Blades Reaper" by **6** (https://sketchfab.com/Atahan3D) | CC Attribution (CC BY 4.0) | https://sketchfab.com/3d-models/soul-harvester-the-twin-blades-reaper-95b47a3f8604434aa3cff784c34767f8 |
 | SK_BareOak_A, SK_BareOak_B | "3 English Oak Set (Quercus Robur) *Updated" by **Yag1z** | CC Attribution | https://sketchfab.com/3d-models/3-english-oak-set-quercus-robur-updated-750fac732a8c453e9dd748f1396275fa |
 | SK_DeadTree | "Old tree" by **evolveduk** | CC Attribution | https://sketchfab.com/3d-models/old-tree-3cb4d59eb4844dc4802480e9ee53785e |
 | SK_DeadCherry | "Cherry tree" by **matousekfoto** | CC Attribution | https://sketchfab.com/3d-models/cherry-tree-232e1f60165342afb09a40230f7a469d |

@@ -647,7 +647,7 @@ void ANAPlayerCharacter::BuildDefaultInputIfNeeded()
 	IMC->MapKey(DodgeAction, EKeys::V);
 	IMC->MapKey(DodgeAction, EKeys::Gamepad_RightThumbstick);
 	IMC->MapKey(ScoreboardAction, EKeys::Tab);
-	IMC->MapKey(HelpAction, EKeys::F1);
+	IMC->MapKey(HelpAction, EKeys::L); // Not F1-F5: the editor uses those for wireframe/unlit/lit views while playing.
 	IMC->MapKey(WhistleAction, EKeys::H);
 	IMC->MapKey(SkillsAction, EKeys::K);
 	IMC->MapKey(BinocularsAction, EKeys::B);

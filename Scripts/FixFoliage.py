@@ -56,7 +56,8 @@ def fix_foliage():
         for index in range(len(mesh.get_editor_property("static_materials"))):
             material = mesh.get_material(index)
             base = material.get_base_material() if material else None
-            if base and base.get_editor_property("blend_mode") == unreal.BlendMode.BLEND_MASKED:
+            # Only this project's own materials: never edit and save the engine's.
+            if base and base.get_path_name().startswith("/Game/") and base.get_editor_property("blend_mode") == unreal.BlendMode.BLEND_MASKED:
                 base.set_editor_property("two_sided", True)
                 assets.save_asset(base.get_path_name().split(".")[0], only_if_is_dirty=False)
         assets.save_asset(path, only_if_is_dirty=False)

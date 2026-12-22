@@ -12,6 +12,7 @@
 #include "Materials/MaterialInterface.h"
 #include "UObject/ConstructorHelpers.h"
 #include "Core/NAPlayerState.h"
+#include "Weapons/NAWeapon.h"
 
 namespace NABody
 {
@@ -171,6 +172,29 @@ void ANACharacterBase::Tick(float DeltaSeconds)
 	if (GetNetMode() != NM_DedicatedServer && FallbackRoot && FallbackRoot->IsVisible() && !HasRealBody())
 	{
 		AnimateFallbackBody(DeltaSeconds);
+	}
+	if (HasRealBody() && !IsDead())
+	{
+		AnimateRealBody(DeltaSeconds); // On the server too: headshots are judged on the pose there.
+	}
+}
+
+void ANACharacterBase::AnimateRealBody(float DeltaSeconds)
+{
+	if (bUseBodyClips)
+	{
+		// Ignore the first moment of a fall, so small steps and bumps don't trigger the jump pose.
+		AirSeconds = (!bMountedPose && GetCharacterMovement()->IsFalling()) ? AirSeconds + DeltaSeconds : 0.f;
+		const bool bJumping = AirSeconds > 0.f && (GetVelocity().Z > 100.f || AirSeconds > 0.2f || BodyClips.HumanState == NAAssets::HumanJumpState);
+		const FVector Flat = FVector(GetVelocity().X, GetVelocity().Y, 0.f);
+		const float Speed = bMountedPose ? 0.f : static_cast<float>(Flat.Size());
+		const bool bBackwards = FVector::DotProduct(Flat, GetActorForwardVector()) < -0.3f * Speed;
+		NAAssets::PlayHumanLocomotion(GetMesh(), BodyClips, bBackwards ? -Speed : Speed, bJumping);
+	}
+	if (bHoldGunForward && CurrentWeapon)
+	{
+		const float AimPitch = bIsAiming ? static_cast<float>(GetBaseAimRotation().GetNormalized().Pitch) : 0.f;
+		CurrentWeapon->SetActorRotation(FRotator(AimPitch, GetActorRotation().Yaw, 0.f));
 	}
 }
 

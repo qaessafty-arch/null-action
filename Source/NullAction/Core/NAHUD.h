@@ -6,7 +6,7 @@
 
 /**
  * In-game HUD, drawn with Canvas (no widget assets needed): compass, vitals, weapon, prompts, powers,
- * boss bar, chat and kill feed. The full controls list is hidden behind F1. Moves to UMG in Stage 6.
+ * boss bar, chat and kill feed. The full controls list is hidden behind L. Moves to UMG in Stage 6.
  */
 UCLASS()
 class NULLACTION_API ANAHUD : public AHUD

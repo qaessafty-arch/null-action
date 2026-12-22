@@ -14,8 +14,8 @@ What it does:
      so it matches the paths already filled in Config/DefaultGame.ini.
   2. Turns on Nanite (needed for the high-detail trees and rocks) and adds simple collision
      to rocks, stumps, trunks, the crate and the fire pit.
-  3. Imports the terrain photos and builds M_NA_Terrain (grass / forest / rock blend with
-     slope-based cliffs), the material the generated world uses.
+  3. Imports the terrain photos and builds M_NA_Terrain (grass / forest / rock / sand / snow
+     blend with slope-based cliffs), the material the generated world uses.
 Running it again re-imports and overwrites, so it is safe to repeat.
 """
 import os
@@ -224,8 +224,8 @@ def build_terrain_material():
     path = folder + "/M_NA_Terrain"
     mat = None
     if assets.does_asset_exist(path):
-        # Reuse the existing material and clear its graph. Deleting and recreating it leaves every
-        # reference to the old asset broken, which shows up in the editor as magenta ground.
+        # Reuse the existing material and clear its graph: deleting and recreating it would break every
+        # reference to the old asset.
         existing = assets.load_asset(path)
         if existing and hasattr(mel, "delete_all_material_expressions"):
             mel.delete_all_material_expressions(existing)
@@ -356,6 +356,8 @@ def build_effect_materials():
         mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_ADDITIVE if additive else unreal.BlendMode.BLEND_TRANSLUCENT)
         mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
         mat.set_editor_property("two_sided", True)
+        # The wildfire system draws these as instances. (The used_with_* properties are read-only from Python.)
+        mel.set_material_usage(mat, unreal.MaterialUsage.MATUSAGE_INSTANCED_STATIC_MESHES)
         colour_node = mel.create_material_expression(mat, unreal.MaterialExpressionConstant3Vector, -600, 0)
         colour_node.set_editor_property("constant", unreal.LinearColor(colour[0], colour[1], colour[2], 1))
         boost = mel.create_material_expression(mat, unreal.MaterialExpressionMultiply, -400, 0)
@@ -392,14 +394,18 @@ def main():
     terrain = build_terrain_material()
     message = "Imported %d models, %d animated animals%s.\nRestart the editor (or press Play) to see them in the world." % (
         models, animals, " and the terrain material" if terrain else " (terrain material FAILED - see Output Log)")
-    try:  # Keep needles and grass blades from vanishing at a distance (see FixFoliage.py).
-        import importlib.util, os as _os
-        spec = importlib.util.spec_from_file_location("na_fix_foliage", _os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "Scripts", "FixFoliage.py"))
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-        module.fix_foliage()
-    except Exception as error:
-        unreal.log_warning("[NULL-ACTION import] Foliage fix skipped: " + str(error))
+    # Project-owned materials first (FixMaterials.py), then keep needles and grass blades from vanishing at a
+    # distance (FixFoliage.py).
+    for script, function in [("FixMaterials", "fix_materials"), ("FixFoliage", "fix_foliage")]:
+        try:
+            import importlib.util
+            path = os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "Scripts", script + ".py")
+            spec = importlib.util.spec_from_file_location("na_" + script.lower(), path)
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+            getattr(module, function)()
+        except Exception as error:
+            unreal.log_warning("[NULL-ACTION import] %s skipped: %s" % (script, error))
     log(message)
     log("Pack folder used: " + PACK)
     unreal.EditorDialog.show_message("NULL-ACTION real assets", message, unreal.AppMsgType.OK)
